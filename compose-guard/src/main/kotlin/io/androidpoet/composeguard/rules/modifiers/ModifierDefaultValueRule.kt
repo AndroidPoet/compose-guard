@@ -58,7 +58,7 @@ public class ModifierDefaultValueRule : ComposableFunctionRule() {
     }
 
     return function.valueParameters
-      .filter { it.isModifierType() && it.defaultValue == null }
+      .filter { it.isModifierType(context.config) && it.defaultValue == null }
       .map { modifierParam ->
         createViolation(
           element = modifierParam.nameIdentifier ?: modifierParam,

@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
+
 plugins {
   kotlin("jvm")
   id("org.jetbrains.intellij.platform") version "2.10.1"
@@ -24,7 +26,7 @@ kotlin {
 }
 
 group = "io.androidpoet"
-version = "1.2.5"
+version = "1.3.0"
 
 repositories {
   mavenCentral()
@@ -62,7 +64,7 @@ intellijPlatform {
             <br/><br/>
             <b>Features:</b>
             <ul>
-                <li>37 Compose Rules: Naming, modifiers, state, parameters, composables, and stricter checks</li>
+                <li>39 Compose Rules: Naming, modifiers, state, parameters, composables, and stricter checks</li>
                 <li>Real-time Highlighting: See violations as you type</li>
                 <li>Gutter Icons: Visual indicators for composable rule status</li>
                 <li>Inline Hints: Parameter-level rule violation hints</li>
@@ -74,6 +76,14 @@ intellijPlatform {
             Based on <a href="https://mrmans0n.github.io/compose-rules/">Compose Rules</a> documentation.
         """.trimIndent()
     changeNotes = """
+            <b>1.3.0</b>
+            <ul>
+                <li><b>Project configuration via .editorconfig</b>: the same <code>compose_*</code> keys as the upstream Compose Rules ktlint ruleset are honoured (allowed composable names, custom content emitters, modifier visibility scope, custom modifier types, treat-as-lambda aliases, ViewModel factories, allowed CompositionLocals, allowed forwarding, allowed Material 2 imports, preview naming strategy, nesting depth, and the disallow/enable switches). Nested files merge up to <code>root = true</code>.</li>
+                <li><b>New opt-in rules</b>: ComposableNestingDepth and CompositionLocalAllowlist.</li>
+                <li><b>Suppress in file</b>: every violation offers a quick fix that adds or extends <code>@file:Suppress(...)</code>.</li>
+                <li><b>Analyze test sources</b> setting to skip test source roots.</li>
+                <li><b>Report export</b>: save a project scan as JSON or SARIF from the tool window.</li>
+            </ul>
             <b>1.2.5</b>
             <ul>
                 <li><b>Fixed #1 (TrailingLambda)</b>: a trailing event handler such as <code>onClick: () -> Unit</code> is now reported on any content-emitting composable with a <code>modifier</code>, not only on composables that also declare a <code>@Composable</code> slot.</li>
@@ -216,7 +226,8 @@ intellijPlatform {
 
   pluginVerification {
     ides {
-      recommended()
+      create(IntelliJPlatformType.IntellijIdeaCommunity, "2024.2.6")
+      create(IntelliJPlatformType.IntellijIdea, "2026.1.5")
     }
   }
 

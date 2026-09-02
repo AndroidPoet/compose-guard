@@ -15,6 +15,7 @@
  */
 package io.androidpoet.composeguard.rules.modifiers
 
+import io.androidpoet.composeguard.config.ModifierVisibilityScope
 import io.androidpoet.composeguard.quickfix.AddModifierParameterFix
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.rules.AnalysisContext
@@ -24,6 +25,7 @@ import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
 import io.androidpoet.composeguard.rules.emitsComposableContent
 import io.androidpoet.composeguard.rules.hasModifierParameter
+import io.androidpoet.composeguard.rules.isInternal
 import io.androidpoet.composeguard.rules.isPreview
 import io.androidpoet.composeguard.rules.isPublic
 import io.androidpoet.composeguard.rules.returnsUnit
@@ -58,8 +60,6 @@ public class ModifierRequiredRule : ComposableFunctionRule() {
     if (function.hasModifier(KtTokens.ACTUAL_KEYWORD)) return false
     if (function.isLocal) return false
 
-    if (!function.isPublic()) return false
-
     if (!function.returnsUnit()) return false
 
     return true
@@ -69,18 +69,30 @@ public class ModifierRequiredRule : ComposableFunctionRule() {
     function: KtNamedFunction,
     context: AnalysisContext,
   ): List<ComposeRuleViolation> {
-    if (function.hasModifierParameter()) {
+    val config = context.config
+    val visibleEnough = when (config.checkModifiersForVisibility) {
+      ModifierVisibilityScope.ONLY_PUBLIC -> function.isPublic()
+      ModifierVisibilityScope.PUBLIC_AND_INTERNAL -> function.isPublic() || function.isInternal()
+      ModifierVisibilityScope.ALL -> true
+    }
+    if (!visibleEnough) return emptyList()
+
+    if (function.annotationEntries.any { it.shortName?.asString() in config.modifierMissingIgnoreAnnotated }) {
       return emptyList()
     }
 
-    if (!function.emitsComposableContent()) {
+    if (function.hasModifierParameter(config)) {
+      return emptyList()
+    }
+
+    if (!function.emitsComposableContent(config)) {
       return emptyList()
     }
 
     return listOf(
       createViolation(
         element = function.nameIdentifier ?: function,
-        message = "Public composable '${function.name}' should have a modifier parameter",
+        message = "Composable '${function.name}' should have a modifier parameter",
         tooltip = """
           Public @Composable functions that emit UI should accept a Modifier parameter.
           This enables callers to customize the composable's appearance and behavior

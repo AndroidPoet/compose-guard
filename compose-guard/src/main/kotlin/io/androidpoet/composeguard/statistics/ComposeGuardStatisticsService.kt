@@ -25,16 +25,17 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.TestSourcesFilter
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
 import io.androidpoet.composeguard.rules.AnalysisContext
 import io.androidpoet.composeguard.rules.ComposeGuardAnalyzer
-import io.androidpoet.composeguard.rules.ComposeRuleRegistry
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
+import io.androidpoet.composeguard.settings.ComposeGuardSettingsState
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
@@ -90,6 +91,7 @@ public class ComposeGuardStatisticsService(private val project: Project) {
           }
 
           val totalFiles = kotlinFiles.size
+          val analyzeTestSources = ComposeGuardSettingsState.getInstance().analyzeTestSources
           var processedFiles = 0
 
           for (virtualFile in kotlinFiles) {
@@ -99,6 +101,7 @@ public class ComposeGuardStatisticsService(private val project: Project) {
             indicator.text2 = "Analyzing: ${virtualFile.name}"
 
             ReadAction.run<Throwable> {
+              if (!analyzeTestSources && TestSourcesFilter.isTestSources(virtualFile, project)) return@run
               val psiFile = PsiManager.getInstance(project).findFile(virtualFile)
               if (psiFile is KtFile) {
                 val fileViolations = analyzeFile(psiFile)
@@ -140,9 +143,6 @@ public class ComposeGuardStatisticsService(private val project: Project) {
   private fun analyzeFile(file: KtFile): List<ViolationInfo> {
     val violations = mutableListOf<ViolationInfo>()
     val context = AnalysisContext(file, isOnTheFly = false)
-    if (ComposeRuleRegistry.getEnabledRules().isEmpty()) {
-      return emptyList()
-    }
 
     file.accept(object : KtTreeVisitorVoid() {
       override fun visitKtFile(file: KtFile) {

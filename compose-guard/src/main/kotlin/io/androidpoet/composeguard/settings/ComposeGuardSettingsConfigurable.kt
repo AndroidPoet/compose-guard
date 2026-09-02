@@ -45,6 +45,7 @@ public class ComposeGuardSettingsConfigurable : Configurable {
   private var gutterIconsCheckbox: JBCheckBox? = null
   private var inlayHintsCheckbox: JBCheckBox? = null
   private var suppressBuiltInCheckbox: JBCheckBox? = null
+  private var analyzeTestSourcesCheckbox: JBCheckBox? = null
 
   private val categoryCheckboxes = mutableMapOf<RuleCategory, JBCheckBox>()
 
@@ -183,6 +184,15 @@ public class ComposeGuardSettingsConfigurable : Configurable {
         alignmentX = Component.LEFT_ALIGNMENT
       }
       add(suppressPanel)
+
+      analyzeTestSourcesCheckbox = JBCheckBox("Analyze test sources", settings.analyzeTestSources).apply {
+        toolTipText = "Uncheck to skip files under test source roots in the editor and in project scans"
+      }
+      val testSourcesPanel = JPanel(FlowLayout(FlowLayout.LEFT, 15, 0)).apply {
+        add(analyzeTestSourcesCheckbox)
+        alignmentX = Component.LEFT_ALIGNMENT
+      }
+      add(testSourcesPanel)
     }
   }
 
@@ -286,6 +296,7 @@ public class ComposeGuardSettingsConfigurable : Configurable {
     gutterIconsCheckbox?.isSelected = true
     inlayHintsCheckbox?.isSelected = true
     suppressBuiltInCheckbox?.isSelected = true
+    analyzeTestSourcesCheckbox?.isSelected = true
 
     for ((_, rules) in rulesByCategory) {
       for (rule in rules) {
@@ -307,6 +318,7 @@ public class ComposeGuardSettingsConfigurable : Configurable {
     if (gutterIconsCheckbox?.isSelected != settings.showRuleGutterIcons) return true
     if (inlayHintsCheckbox?.isSelected != settings.showRuleInlayHints) return true
     if (suppressBuiltInCheckbox?.isSelected != settings.suppressBuiltInInspections) return true
+    if (analyzeTestSourcesCheckbox?.isSelected != settings.analyzeTestSources) return true
 
     for ((_, rules) in rulesByCategory) {
       for (rule in rules) {
@@ -327,6 +339,7 @@ public class ComposeGuardSettingsConfigurable : Configurable {
     settings.showRuleGutterIcons = gutterIconsCheckbox?.isSelected ?: true
     settings.showRuleInlayHints = inlayHintsCheckbox?.isSelected ?: true
     settings.suppressBuiltInInspections = suppressBuiltInCheckbox?.isSelected ?: true
+    settings.analyzeTestSources = analyzeTestSourcesCheckbox?.isSelected ?: true
 
     for ((ruleId, checkbox) in ruleCheckboxes) {
       settings.setRuleEnabled(ruleId, checkbox.isSelected)
@@ -344,6 +357,7 @@ public class ComposeGuardSettingsConfigurable : Configurable {
     gutterIconsCheckbox?.isSelected = settings.showRuleGutterIcons
     inlayHintsCheckbox?.isSelected = settings.showRuleInlayHints
     suppressBuiltInCheckbox?.isSelected = settings.suppressBuiltInInspections
+    analyzeTestSourcesCheckbox?.isSelected = settings.analyzeTestSources
 
     loadCheckboxStates(settings)
   }
@@ -354,6 +368,7 @@ public class ComposeGuardSettingsConfigurable : Configurable {
     gutterIconsCheckbox = null
     inlayHintsCheckbox = null
     suppressBuiltInCheckbox = null
+    analyzeTestSourcesCheckbox = null
     categoryCheckboxes.clear()
     ruleCheckboxes.clear()
   }

@@ -69,6 +69,17 @@ jobs:
       - name: Verify plugin archive structure
         run: ./gradlew :compose-guard:verifyPluginStructure --no-daemon --stacktrace
 
+      - name: Run IntelliJ Plugin Verifier
+        run: ./gradlew :compose-guard:verifyPlugin --no-daemon --stacktrace
+
+      - name: Upload plugin verifier report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-verifier-report
+          path: compose-guard/build/reports/pluginVerifier/
+          if-no-files-found: ignore
+
       - name: Upload plugin distribution
         uses: actions/upload-artifact@v4
         with:
@@ -130,7 +141,7 @@ jobs:
       - name: Publish success
         run: |
           echo "✅ Successfully published version ${{ needs.build-plugin.outputs.version }} to JetBrains Marketplace!"
-          echo "View at: https://plugins.jetbrains.com/plugin/YOUR_PLUGIN_ID"
+          echo "View at: https://plugins.jetbrains.com/plugin/29308-composeguard"
 
   # Create GitHub Release (manual only)
   github-release:

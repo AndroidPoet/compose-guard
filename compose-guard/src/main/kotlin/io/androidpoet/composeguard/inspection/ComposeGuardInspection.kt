@@ -17,11 +17,12 @@ package io.androidpoet.composeguard.inspection
 
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ProblemsHolder
+import com.intellij.openapi.roots.TestSourcesFilter
 import com.intellij.psi.PsiElementVisitor
 import io.androidpoet.composeguard.rules.AnalysisContext
 import io.androidpoet.composeguard.rules.ComposeGuardAnalyzer
-import io.androidpoet.composeguard.rules.ComposeRuleRegistry
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
+import io.androidpoet.composeguard.settings.ComposeGuardSettingsState
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
@@ -32,7 +33,11 @@ public class ComposeGuardInspection : LocalInspectionTool() {
 
   override fun buildVisitor(holder: ProblemsHolder, isOnTheFly: Boolean): PsiElementVisitor {
     val file = holder.file as? KtFile ?: return PsiElementVisitor.EMPTY_VISITOR
-    if (ComposeRuleRegistry.getEnabledRules().isEmpty()) {
+    val virtualFile = file.virtualFile
+    if (virtualFile != null &&
+      !ComposeGuardSettingsState.getInstance().analyzeTestSources &&
+      TestSourcesFilter.isTestSources(virtualFile, file.project)
+    ) {
       return PsiElementVisitor.EMPTY_VISITOR
     }
     val context = AnalysisContext(file, isOnTheFly)

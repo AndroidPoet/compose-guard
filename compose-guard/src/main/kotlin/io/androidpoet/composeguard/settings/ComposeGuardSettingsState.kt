@@ -39,6 +39,8 @@ public class ComposeGuardSettingsState : PersistentStateComponent<ComposeGuardSe
 
   public var suppressBuiltInInspections: Boolean = true
 
+  public var analyzeTestSources: Boolean = true
+
   public var ruleEnabledStates: MutableMap<String, Boolean> = mutableMapOf()
 
   @Transient

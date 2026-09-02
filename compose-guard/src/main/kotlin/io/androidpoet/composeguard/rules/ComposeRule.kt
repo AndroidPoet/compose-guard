@@ -21,6 +21,8 @@ import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.util.PsiTreeUtil
+import io.androidpoet.composeguard.config.ComposeGuardConfig
+import io.androidpoet.composeguard.config.ComposeGuardConfigService
 import org.jetbrains.kotlin.psi.KtAnnotated
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtCollectionLiteralExpression
@@ -48,7 +50,11 @@ public enum class RuleSeverity {
 public data class AnalysisContext(
   val file: KtFile,
   val isOnTheFly: Boolean = true,
-)
+) {
+  public val config: ComposeGuardConfig by lazy {
+    ComposeGuardConfigService.getInstance(file.project).configFor(file)
+  }
+}
 
 public data class ComposeRuleViolation(
   val rule: ComposeRule,

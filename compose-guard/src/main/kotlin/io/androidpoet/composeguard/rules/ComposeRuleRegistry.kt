@@ -16,6 +16,7 @@
 package io.androidpoet.composeguard.rules
 
 import io.androidpoet.composeguard.rules.composables.ComponentDefaultsVisibilityRule
+import io.androidpoet.composeguard.rules.composables.ComposableNestingDepthRule
 import io.androidpoet.composeguard.rules.composables.ContentEmissionRule
 import io.androidpoet.composeguard.rules.composables.ContentSlotReusedRule
 import io.androidpoet.composeguard.rules.composables.EffectKeysRule
@@ -50,6 +51,7 @@ import io.androidpoet.composeguard.rules.state.HoistStateRule
 import io.androidpoet.composeguard.rules.state.MutableStateParameterRule
 import io.androidpoet.composeguard.rules.state.RememberStateRule
 import io.androidpoet.composeguard.rules.state.TypeSpecificStateRule
+import io.androidpoet.composeguard.rules.stricter.CompositionLocalAllowlistRule
 import io.androidpoet.composeguard.rules.stricter.Material2Rule
 import io.androidpoet.composeguard.rules.stricter.UnstableCollectionsRule
 import io.androidpoet.composeguard.settings.ComposeGuardSettingsState
@@ -96,6 +98,7 @@ public object ComposeRuleRegistry {
     register(ComponentDefaultsVisibilityRule())
     register(LazyListContentTypeRule())
     register(LazyListMissingKeyRule())
+    register(ComposableNestingDepthRule())
 
     register(ModifierOrderRule())
     register(AvoidComposedRule())
@@ -103,6 +106,7 @@ public object ComposeRuleRegistry {
 
     register(Material2Rule())
     register(UnstableCollectionsRule())
+    register(CompositionLocalAllowlistRule())
   }
 
   public fun register(rule: ComposeRule) {

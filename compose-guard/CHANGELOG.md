@@ -2,6 +2,21 @@
 
 All notable changes to the IntelliJ IDEA plugin will be documented in this file.
 
+## [1.3.0] - 2026-09-02
+
+### Added
+- **Project configuration via `.editorconfig`** - ComposeGuard now reads the upstream Compose Rules `compose_*` keys (allowed composable names, custom content emitters and denylist, modifier visibility scope, custom modifier types, `treat_as_lambda` / `treat_as_composable_lambda`, ViewModel factories, allowed CompositionLocals, allowed forwarding, allowed Material 2 imports, allowed lambda parameter names, preview naming strategy, nesting-depth threshold, and the `compose_disallow_*` / `*_enabled` switches). The nearest `.editorconfig` is merged with its parents up to `root = true`, cached per directory, and invalidated when any `.editorconfig` changes.
+- **New rule: ComposableNestingDepth** (opt-in) - Reports composable calls nested deeper than the configured threshold.
+- **New rule: CompositionLocalAllowlist** (opt-in) - Reports custom `CompositionLocal` declarations not listed in `compose_allowed_composition_locals`.
+- **Suppress in file** - Every violation offers a quick fix that adds or extends `@file:Suppress(...)`.
+- **Analyze test sources** setting - Uncheck to skip test source roots in the editor and in project scans.
+- **Report export** - The statistics tool window can save the last scan as JSON or SARIF 2.1.0.
+- CI now runs the IntelliJ Plugin Verifier and uploads its report.
+
+### Changed
+- `ModifierRequired` honours `compose_check_modifiers_for_visibility`; its message no longer says "Public" because internal or private composables can be included by configuration.
+- `PreviewNaming` honours `compose_preview_naming_strategy` (`anywhere` remains the default).
+
 ## [1.2.5] - 2026-09-02
 
 ### Fixed (Issue #1)

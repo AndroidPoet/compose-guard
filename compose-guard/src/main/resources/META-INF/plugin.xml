@@ -24,7 +24,7 @@
 
         <h3>Features</h3>
         <ul>
-            <li>37 compose rules covering naming, modifiers, state, parameters, and more</li>
+            <li>39 compose rules covering naming, modifiers, state, parameters, and more</li>
             <li>Real-time highlighting as you type</li>
             <li>Gutter icons showing violation status</li>
             <li>Inline hints for rule violations</li>

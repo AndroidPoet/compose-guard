@@ -15,6 +15,7 @@
  */
 package io.androidpoet.composeguard.rules.stricter
 
+import io.androidpoet.composeguard.config.ComposeGuardConfig
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.quickfix.UseMaterial3Fix
 import io.androidpoet.composeguard.rules.AnalysisContext
@@ -45,10 +46,10 @@ public class Material2Rule : ComposeRule {
   private val material3Package = "androidx.compose.material3"
 
   override fun analyzeElement(element: KtElement, context: AnalysisContext): List<ComposeRuleViolation> {
-    return if (element is KtFile) analyzeFile(element) else emptyList()
+    return if (element is KtFile) analyzeFile(element, context.config) else emptyList()
   }
 
-  private fun analyzeFile(file: KtFile): List<ComposeRuleViolation> {
+  private fun analyzeFile(file: KtFile, config: ComposeGuardConfig): List<ComposeRuleViolation> {
     val violations = mutableListOf<ComposeRuleViolation>()
     val imports = file.importDirectives
 
@@ -63,7 +64,7 @@ public class Material2Rule : ComposeRule {
 
       val isMaterial2 = importPath.startsWith("androidx.compose.material.") ||
         (import.isAllUnder && importPath == "androidx.compose.material")
-      if (isMaterial2 && !isShared) {
+      if (isMaterial2 && !isShared && !config.isAllowedFromMaterial2(importPath)) {
         violations.add(
           createViolation(
             element = import,

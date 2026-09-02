@@ -475,18 +475,18 @@ class AllRulesTest {
   @Test
   fun testAllComposableRules_count() {
     val rules = ComposeRuleRegistry.getRulesByCategory(RuleCategory.COMPOSABLE)
-    assertEquals(9, rules.size)
+    assertEquals(10, rules.size)
   }
 
   @Test
   fun testAllStricterRules_count() {
     val rules = ComposeRuleRegistry.getRulesByCategory(RuleCategory.STRICTER)
-    assertEquals(2, rules.size)
+    assertEquals(3, rules.size)
   }
 
   @Test
   fun testTotalRuleCount() {
-    assertEquals(37, ComposeRuleRegistry.getRuleCount())
+    assertEquals(39, ComposeRuleRegistry.getRuleCount())
   }
 
   @Test
@@ -538,6 +538,8 @@ class AllRulesTest {
       "LazyListMissingKey",
       "Material2Usage",
       "UnstableCollections",
+      "ComposableNestingDepth",
+      "CompositionLocalAllowlist",
     )
 
     val actualIds = ComposeRuleRegistry.getAllRules().map { it.id }.sorted()
@@ -585,7 +587,7 @@ class AllRulesTest {
     assertTrue(totalWarnings > errorCount, "Expected more warnings than errors")
     assertTrue(totalWarnings > infoCount, "Expected more warnings than info")
 
-    assertEquals(37, errorCount + warningCount + weakWarningCount + infoCount)
+    assertEquals(39, errorCount + warningCount + weakWarningCount + infoCount)
   }
 
   @Test

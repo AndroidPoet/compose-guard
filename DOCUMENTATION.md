@@ -75,7 +75,7 @@ Press `Alt+Enter` (Windows/Linux) or `Cmd+Enter` (macOS) on any highlighted issu
 
 ## Rules Reference
 
-ComposeGuard includes **37 rules** organized into 6 categories.
+ComposeGuard includes **39 rules** organized into 6 categories.
 
 ### Naming Rules
 
@@ -782,6 +782,19 @@ LazyColumn {
 }
 ```
 
+#### ComposableNestingDepth
+**Severity:** Weak Warning (opt-in)
+
+Composable calls nested deeper than the configured threshold (default 3) are reported. Extract the inner content into its own composable. Enable it in settings or with `compose_composable_nesting_depth_enabled = true`; tune the limit with `compose_composable_nesting_depth_threshold`.
+
+```kotlin
+// Wrong (threshold 3)
+Column { Row { Box { Card { Text("deep") } } } }
+
+// Right
+Column { Row { Box { DeepCard() } } }
+```
+
 ---
 
 ### Stricter Rules
@@ -800,6 +813,21 @@ import androidx.compose.material.Button
 // Suggested - Material 3
 import androidx.compose.material3.Button
 ```
+
+#### CompositionLocalAllowlist
+**Severity:** Warning (opt-in)
+
+Declaring a custom `CompositionLocal` is reported unless its name is listed in `compose_allowed_composition_locals`. CompositionLocals make dependencies implicit; prefer explicit parameters.
+
+```kotlin
+// .editorconfig
+// compose_allowed_composition_locals = LocalTheme
+
+val LocalTheme = compositionLocalOf { Theme() }   // allowed
+val LocalUser = compositionLocalOf<User?> { null } // reported
+```
+
+---
 
 #### UnstableCollections
 **Severity:** Warning
@@ -855,6 +883,45 @@ ComposeGuard provides automatic fixes for most violations. Press `Alt+Enter` (Wi
 
 ---
 
+## Project Configuration
+
+### Project configuration (`.editorconfig`)
+
+ComposeGuard reads the same `compose_*` keys that the upstream [Compose Rules](https://mrmans0n.github.io/compose-rules/) ktlint ruleset uses, so a team can commit one `.editorconfig` and share it between the IDE plugin and CI. Keys are read from the nearest `.editorconfig` (walking up to the one marked `root = true`) in any section that applies to Kotlin files, for example `[*.{kt,kts}]`. Lists are comma-separated; entries containing regex metacharacters are treated as regular expressions.
+
+| Key | Affects | Meaning |
+|-----|---------|---------|
+| `compose_allowed_composable_function_names` | ComposableNaming | Names (or regexes) exempt from the PascalCase/camelCase check |
+| `compose_content_emitters` | ContentEmission, MultipleContentEmitters, ModifierRequired, TrailingLambda | Extra composables that count as emitting UI |
+| `compose_content_emitters_denylist` | same as above | Composables that must never count as emitting UI |
+| `compose_check_modifiers_for_visibility` | ModifierRequired | `only_public` (default), `public_and_internal`, or `all` |
+| `compose_modifier_missing_ignore_annotated` | ModifierRequired | Annotation names whose composables are skipped |
+| `compose_custom_modifiers` | ModifierRequired, ModifierNaming, ModifierDefaultValue, ParameterOrdering, TrailingLambda | Extra types treated as `Modifier` (e.g. `GlanceModifier`) |
+| `compose_treat_as_lambda` | ParameterOrdering, TrailingLambda | Type aliases treated as plain lambdas |
+| `compose_treat_as_composable_lambda` | ParameterOrdering, TrailingLambda | Type aliases treated as `@Composable` content slots |
+| `compose_view_model_factories` | ExplicitDependencies | Extra ViewModel factory functions |
+| `compose_allowed_composition_locals` | ExplicitDependencies, CompositionLocalAllowlist | CompositionLocals that may be read or declared |
+| `compose_allowed_state_holder_names` | ViewModelForwarding | Type name regexes that are not treated as forwarded ViewModels |
+| `compose_allowed_forwarding` | ViewModelForwarding | Composables a ViewModel may be forwarded to |
+| `compose_allowed_forwarding_of_types` | ViewModelForwarding | ViewModel types that may be forwarded |
+| `compose_allowed_from_m2` | Material2Usage | Material 2 imports (or package prefixes) that are allowed |
+| `compose_allowed_lambda_parameter_names` | EventParameterNaming | Event parameter names exempt from the present-tense check |
+| `compose_preview_naming_strategy` | PreviewNaming | `anywhere` (default), `suffix`, or `prefix` |
+| `compose_composable_nesting_depth_threshold` | ComposableNestingDepth | Maximum nesting depth (default 3) |
+| `compose_disallow_material2`, `compose_disallow_unstable_collections`, `compose_preview_naming_enabled`, `compose_composable_nesting_depth_enabled` | rule enablement | `true` turns the rule on for this project regardless of IDE settings |
+
+```ini
+root = true
+
+[*.{kt,kts}]
+compose_allowed_from_m2 = androidx.compose.material.icons
+compose_treat_as_composable_lambda = Slot
+compose_composable_nesting_depth_enabled = true
+compose_composable_nesting_depth_threshold = 4
+```
+
+---
+
 ## Suppressing Rules
 
 ### Using @Suppress Annotation
@@ -877,6 +944,15 @@ fun myComposable() { }
 
 `@Suppress` on an enclosing class or object applies to every declaration inside it.
 
+### Suppressing for a whole file
+
+```kotlin
+@file:Suppress("ModifierRequired")
+package demo
+```
+
+Every violation also offers a "Suppress '<RuleId>' in file" quick fix that adds or extends this annotation.
+
 ### Using IntelliJ Comment
 
 ```kotlin
@@ -897,8 +973,8 @@ fun myComposable() { }
 | Modifier | `ModifierRequired`, `ModifierDefaultValue`, `ModifierNaming`, `ModifierTopMost`, `ModifierReuse`, `ModifierOrder`, `AvoidComposed` |
 | State | `RememberState`, `TypeSpecificState`, `HoistState`, `MutableStateParameter`, `DerivedStateOfCandidate`, `FrequentRecomposition`, `DeferStateReads` |
 | Parameter | `ParameterOrdering`, `TrailingLambda`, `MutableParameter`, `ExplicitDependencies`, `ViewModelForwarding` |
-| Composable | `ContentEmission`, `MultipleContentEmitters`, `ContentSlotReused`, `EffectKeys`, `LambdaParameterInEffect`, `MovableContent`, `PreviewVisibility`, `ComponentDefaultsVisibility`, `LazyListMissingKey`, `LazyListContentType` |
-| Stricter | `Material2Usage`, `UnstableCollections` |
+| Composable | `ContentEmission`, `MultipleContentEmitters`, `ContentSlotReused`, `EffectKeys`, `LambdaParameterInEffect`, `MovableContent`, `PreviewVisibility`, `ComponentDefaultsVisibility`, `LazyListMissingKey`, `LazyListContentType`, `ComposableNestingDepth` |
+| Stricter | `Material2Usage`, `UnstableCollections`, `CompositionLocalAllowlist` |
 
 ---
 

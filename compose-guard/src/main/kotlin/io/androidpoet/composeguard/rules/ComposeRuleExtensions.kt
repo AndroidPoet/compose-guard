@@ -17,6 +17,7 @@ package io.androidpoet.composeguard.rules
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
+import io.androidpoet.composeguard.config.ComposeGuardConfig
 import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtBlockExpression
@@ -168,18 +169,18 @@ private fun KtExpression.isUnitLikeExpression(): Boolean {
   }
 }
 
-internal fun KtParameter.isModifierType(): Boolean {
+internal fun KtParameter.isModifierType(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): Boolean {
   val typeName = typeReference?.text ?: return false
-  return typeName == "Modifier" || typeName.endsWith(".Modifier")
+  return typeName == "Modifier" || typeName.endsWith(".Modifier") || typeName in config.customModifiers
 }
 
-internal fun KtNamedFunction.getModifierParameter(): KtParameter? {
-  val modifierParams = valueParameters.filter { it.isModifierType() }
+internal fun KtNamedFunction.getModifierParameter(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): KtParameter? {
+  val modifierParams = valueParameters.filter { it.isModifierType(config) }
   return modifierParams.firstOrNull { it.name == "modifier" } ?: modifierParams.firstOrNull()
 }
 
-internal fun KtNamedFunction.hasModifierParameter(): Boolean {
-  return getModifierParameter() != null
+internal fun KtNamedFunction.hasModifierParameter(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): Boolean {
+  return getModifierParameter(config) != null
 }
 
 internal fun KtNamedFunction.getLambdaParameters(): List<KtParameter> {
@@ -193,11 +194,16 @@ internal fun KtNamedFunction.getLastParameter(): KtParameter? {
   return valueParameters.lastOrNull()
 }
 
-internal fun KtParameter.isComposableLambda(): Boolean {
+internal fun KtParameter.isComposableLambda(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): Boolean {
   val typeText = typeReference?.text ?: return false
   // The arrow must be at the top level: `List<@Composable () -> Unit>` is a collection OF composable
   // lambdas, not itself a content slot, so its nested arrow must not make the whole parameter count.
-  return typeText.contains("@Composable") && typeText.containsTopLevelArrow()
+  return (typeText.contains("@Composable") && typeText.containsTopLevelArrow()) ||
+    config.isTreatedAsComposableLambda(typeText)
+}
+
+internal fun String.isLambdaTypeText(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): Boolean {
+  return containsTopLevelArrow() || config.isTreatedAsLambda(this)
 }
 
 internal fun KtProperty.isCompositionLocal(): Boolean {
@@ -222,7 +228,7 @@ internal fun KtNamedFunction.findDotQualifiedExpressions(): List<KtDotQualifiedE
   return PsiTreeUtil.findChildrenOfType(body, KtDotQualifiedExpression::class.java).toList()
 }
 
-internal fun KtNamedFunction.emitsComposableContent(): Boolean {
+internal fun KtNamedFunction.emitsComposableContent(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): Boolean {
   val body = bodyExpression ?: bodyBlockExpression ?: return false
   val calls = listOfNotNull(body as? KtCallExpression) +
     PsiTreeUtil.findChildrenOfType(body, KtCallExpression::class.java)
@@ -231,7 +237,8 @@ internal fun KtNamedFunction.emitsComposableContent(): Boolean {
     val callName = call.calleeExpression?.text ?: return@any false
     callName !in transparentComposableWrappers &&
       callName !in sideEffectComposables &&
-      callName.firstOrNull()?.isUpperCase() == true &&
+      callName !in config.contentEmittersDenylist &&
+      (callName.firstOrNull()?.isUpperCase() == true || callName in config.contentEmitters) &&
       call.isContentEmittingStatement()
   }
 }

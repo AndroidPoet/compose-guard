@@ -69,7 +69,7 @@ public class ComposableNamingRule : ComposableFunctionRule() {
       return emptyList()
     }
 
-    if (name in allowedNames || allowedNames.any { name.startsWith(it) }) {
+    if (name in allowedNames || allowedNames.any { name.startsWith(it) } || context.config.isAllowedComposableName(name)) {
       return emptyList()
     }
 

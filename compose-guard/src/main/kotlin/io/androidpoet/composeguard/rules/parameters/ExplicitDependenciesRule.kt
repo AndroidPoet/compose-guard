@@ -17,6 +17,7 @@ package io.androidpoet.composeguard.rules.parameters
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
+import io.androidpoet.composeguard.config.matchesIdentifier
 import io.androidpoet.composeguard.quickfix.AddExplicitParameterFix
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.rules.AnalysisContext
@@ -115,7 +116,7 @@ public class ExplicitDependenciesRule : ComposableFunctionRule() {
     for (call in calls) {
       val calleeName = call.calleeExpression?.text ?: continue
 
-      if (calleeName in viewModelFactories) {
+      if (calleeName in viewModelFactories || calleeName in context.config.viewModelFactories) {
         if (call.valueArguments.isNotEmpty()) continue
         if (!call.isPropertyInitializer()) continue
         if (isInNavigationContext(call)) continue
@@ -172,6 +173,7 @@ public class ExplicitDependenciesRule : ComposableFunctionRule() {
       val localName = dotExpr.receiverExpression.text
       if (!localName.startsWith("Local")) continue
       if (localName in frameworkCompositionLocals) continue
+      if (context.config.allowedCompositionLocals.matchesIdentifier(localName)) continue
 
       val paramType = inferParameterType(localName)
       violations.add(

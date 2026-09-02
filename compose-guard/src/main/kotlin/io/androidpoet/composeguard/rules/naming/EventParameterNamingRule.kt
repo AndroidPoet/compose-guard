@@ -15,6 +15,7 @@
  */
 package io.androidpoet.composeguard.rules.naming
 
+import io.androidpoet.composeguard.config.matchesIdentifier
 import io.androidpoet.composeguard.quickfix.RenameParameterFix
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.rules.AnalysisContext
@@ -45,6 +46,7 @@ public class EventParameterNamingRule : ComposableFunctionRule() {
 
     for (param in function.valueParameters) {
       val name = param.name ?: continue
+      if (context.config.allowedLambdaParameterNames.matchesIdentifier(name)) continue
       val typeText = param.typeReference?.text ?: continue
 
       if (!typeText.contains("->")) continue

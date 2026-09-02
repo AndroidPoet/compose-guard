@@ -16,10 +16,13 @@
 package io.androidpoet.composeguard.toolwindow
 
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.fileChooser.FileChooserFactory
+import com.intellij.openapi.fileChooser.FileSaverDescriptor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
@@ -29,6 +32,7 @@ import io.androidpoet.composeguard.statistics.CategoryStatistics
 import io.androidpoet.composeguard.statistics.ComposeGuardStatisticsService
 import io.androidpoet.composeguard.statistics.FileStatistics
 import io.androidpoet.composeguard.statistics.ProjectStatistics
+import io.androidpoet.composeguard.statistics.ReportExporter
 import io.androidpoet.composeguard.statistics.RuleStatistics
 import io.androidpoet.composeguard.statistics.ViolationInfo
 import java.awt.BorderLayout
@@ -42,6 +46,7 @@ import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import javax.swing.BorderFactory
@@ -65,6 +70,7 @@ public class StatisticsDashboardPanel(private val project: Project) : JPanel(Bor
   private val violationsPanel = ViolationsListPanel(project)
   private val statusLabel = JBLabel("Click 'Scan Project' to analyze your codebase")
   private val scanButton = JButton("Scan Project", AllIcons.Actions.Refresh)
+  private val exportButton = JButton("Export Report", AllIcons.ToolbarDecorator.Export).apply { isEnabled = false }
   private val lastScanLabel = JBLabel("")
 
   init {
@@ -86,6 +92,7 @@ public class StatisticsDashboardPanel(private val project: Project) : JPanel(Bor
 
       val buttonPanel = JPanel(FlowLayout(FlowLayout.RIGHT, 10, 0)).apply {
         add(lastScanLabel)
+        add(exportButton)
         add(scanButton)
       }
 
@@ -114,6 +121,26 @@ public class StatisticsDashboardPanel(private val project: Project) : JPanel(Bor
     add(statusPanel, BorderLayout.SOUTH)
   }
 
+  private fun exportReport() {
+    val statistics = statisticsService.getCurrentStatistics()
+    val descriptor = FileSaverDescriptor("Export ComposeGuard Report", "Save as .json or .sarif", "json", "sarif")
+    val target = FileChooserFactory.getInstance()
+      .createSaveFileDialog(descriptor, project)
+      .save(null as VirtualFile?, "composeguard-report.json") ?: return
+    val file = target.file
+    val content = if (file.extension.equals("sarif", ignoreCase = true)) {
+      ReportExporter.toSarif(statistics)
+    } else {
+      ReportExporter.toJson(statistics)
+    }
+    try {
+      file.writeText(content)
+      statusLabel.text = "Report exported to ${file.path}"
+    } catch (e: IOException) {
+      statusLabel.text = "Could not write report: ${e.message}"
+    }
+  }
+
   private fun setupListeners() {
     scanButton.addActionListener {
       scanButton.isEnabled = false
@@ -123,7 +150,10 @@ public class StatisticsDashboardPanel(private val project: Project) : JPanel(Bor
       }
     }
 
+    exportButton.addActionListener { exportReport() }
+
     statisticsService.addListener { statistics ->
+      exportButton.isEnabled = statistics.totalFiles > 0
       updateStatistics(statistics)
     }
   }

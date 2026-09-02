@@ -55,7 +55,7 @@ public class ModifierNamingRule : ComposableFunctionRule() {
     }
 
     val violations = mutableListOf<ComposeRuleViolation>()
-    val modifierParams = function.valueParameters.filter { it.isModifierType() }
+    val modifierParams = function.valueParameters.filter { it.isModifierType(context.config) }
     if (modifierParams.isEmpty()) return emptyList()
     val hasMainModifier = modifierParams.any { it.name == "modifier" }
 

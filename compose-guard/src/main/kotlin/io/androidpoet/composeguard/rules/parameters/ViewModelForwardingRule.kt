@@ -16,6 +16,7 @@
 package io.androidpoet.composeguard.rules.parameters
 
 import com.intellij.psi.util.PsiTreeUtil
+import io.androidpoet.composeguard.config.matchesIdentifier
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.rules.AnalysisContext
 import io.androidpoet.composeguard.rules.ComposableFunctionRule
@@ -41,9 +42,12 @@ public class ViewModelForwardingRule : ComposableFunctionRule() {
   override fun doAnalyze(function: KtNamedFunction, context: AnalysisContext): List<ComposeRuleViolation> {
     val violations = mutableListOf<ComposeRuleViolation>()
 
+    val config = context.config
     val viewModelParams = function.valueParameters.filter { param ->
       val typeName = param.typeReference?.text ?: return@filter false
-      isViewModelType(typeName)
+      isViewModelType(typeName) &&
+        !config.allowedStateHolderNames.matchesIdentifier(typeName) &&
+        !config.allowedForwardingOfTypes.matchesIdentifier(typeName)
     }
 
     if (viewModelParams.isEmpty()) return emptyList()
@@ -61,6 +65,7 @@ public class ViewModelForwardingRule : ComposableFunctionRule() {
         // (e.g. LaunchedEffect, remember, a lowercase function) is not forwarding.
         val calleeName = call.calleeExpression?.text ?: continue
         if (calleeName.firstOrNull()?.isUpperCase() != true) continue
+        if (config.allowedForwarding.matchesIdentifier(calleeName)) continue
         if (!call.isContentEmittingStatement()) continue
 
         val args = call.valueArguments

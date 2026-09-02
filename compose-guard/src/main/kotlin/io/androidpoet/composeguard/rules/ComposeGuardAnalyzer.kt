@@ -22,6 +22,8 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
+import io.androidpoet.composeguard.config.ComposeGuardConfigService
+import io.androidpoet.composeguard.quickfix.SuppressComposeRuleInFileFix
 import io.androidpoet.composeguard.settings.ComposeGuardSettingsState
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
@@ -39,6 +41,7 @@ public object ComposeGuardAnalyzer {
         analyzeFunction(function, context),
         PsiModificationTracker.MODIFICATION_COUNT,
         ComposeGuardSettingsState.getInstance().modificationTracker,
+        ComposeGuardConfigService.getInstance(function.project).modificationTracker,
       )
     }
   }
@@ -46,13 +49,13 @@ public object ComposeGuardAnalyzer {
   public fun analyzeFunction(function: KtNamedFunction, context: AnalysisContext): List<ComposeRuleViolation> {
     val isComposable = function.isComposable()
     val violations = mutableListOf<ComposeRuleViolation>()
-    for (rule in ComposeRuleRegistry.getEnabledRules()) {
+    for (rule in enabledRules(context)) {
       val runsOnAnyFunction = rule is AnyFunctionRule && !rule.requiresComposable
       if (!runsOnAnyFunction && !isComposable) continue
       for (violation in runRule(rule) { rule.analyzeFunction(function, context) }) {
         if (isSuppressed(violation.element, rule.id)) continue
         if (reportedByNestedFunction(violation.element, function, runsOnAnyFunction)) continue
-        violations.add(violation)
+        violations.add(violation.withFileSuppressFix())
       }
     }
     return violations
@@ -60,27 +63,40 @@ public object ComposeGuardAnalyzer {
 
   public fun analyzeProperty(property: KtProperty, context: AnalysisContext): List<ComposeRuleViolation> {
     if (!property.isCompositionLocal()) return emptyList()
-    return ComposeRuleRegistry.getEnabledRules().flatMap { rule ->
+    return enabledRules(context).flatMap { rule ->
       runRule(rule) { rule.analyzeProperty(property, context) }
         .filterNot { isSuppressed(it.element, rule.id) }
+        .map { it.withFileSuppressFix() }
     }
   }
 
   public fun analyzeClass(ktClass: KtClass, context: AnalysisContext): List<ComposeRuleViolation> {
     if (!ktClass.isAnnotation()) return emptyList()
-    return ComposeRuleRegistry.getEnabledRules().flatMap { rule ->
+    return enabledRules(context).flatMap { rule ->
       if (rule !is AnnotationClassRule) return@flatMap emptyList()
       runRule(rule) { rule.analyzeClass(ktClass, context) }
         .filterNot { isSuppressed(it.element, rule.id) }
+        .map { it.withFileSuppressFix() }
     }
   }
 
   public fun analyzeFile(file: KtFile, context: AnalysisContext): List<ComposeRuleViolation> {
-    return ComposeRuleRegistry.getEnabledRules().flatMap { rule ->
+    return enabledRules(context).flatMap { rule ->
       runRule(rule) { rule.analyzeElement(file, context) }
         .filterNot { isSuppressed(it.element, rule.id) }
+        .map { it.withFileSuppressFix() }
     }
   }
+
+  private fun enabledRules(context: AnalysisContext): List<ComposeRule> {
+    val forced = context.config.forcedEnabledRuleIds
+    if (forced.isEmpty()) return ComposeRuleRegistry.getEnabledRules()
+    val settings = ComposeGuardSettingsState.getInstance()
+    return ComposeRuleRegistry.getAllRules().filter { it.id in forced || settings.isRuleEnabled(it.id, it.enabledByDefault) }
+  }
+
+  private fun ComposeRuleViolation.withFileSuppressFix(): ComposeRuleViolation =
+    copy(quickFixes = quickFixes + SuppressComposeRuleInFileFix(rule.id))
 
   private fun reportedByNestedFunction(
     element: PsiElement,
