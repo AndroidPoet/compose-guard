@@ -24,7 +24,7 @@
 
         <h3>Features</h3>
         <ul>
-            <li>27 compose rules covering naming, modifiers, state, parameters, and more</li>
+            <li>37 compose rules covering naming, modifiers, state, parameters, and more</li>
             <li>Real-time highlighting as you type</li>
             <li>Gutter icons showing violation status</li>
             <li>Inline hints for rule violations</li>
@@ -75,10 +75,6 @@
                 language="kotlin"
                 implementationClass="io.androidpoet.composeguard.inspection.ComposeBuiltInInspectionSuppressor"/>
 
-        <!-- ComposeGuard Annotator for real-time highlighting -->
-        <annotator
-                language="kotlin"
-                implementationClass="io.androidpoet.composeguard.annotator.ComposeGuardAnnotator"/>
 
         <!-- ComposeGuard Line Marker Provider for gutter icons -->
         <codeInsight.lineMarkerProvider

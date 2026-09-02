@@ -2,7 +2,58 @@
 
 All notable changes to the IntelliJ IDEA plugin will be documented in this file.
 
-## [Unreleased]
+## [1.2.5] - 2026-09-02
+
+### Fixed (Issue #1)
+- **TrailingLambda** - An event handler (`onClick: () -> Unit`) left as the trailing parameter is now reported for any content-emitting composable that takes a `modifier`, not only for composables that also declare a `@Composable` slot. This is the upstream `LambdaParameterEventTrailing` gate; the previous check required a content slot to exist, so the headline `MyButton(text, modifier, onClick)` case never fired. Trailing event lambdas with a default value, non-lambda `onX` parameters, and composables without a `modifier` parameter are still left alone.
+
+### Changed (Analysis pipeline)
+- A single `ComposeGuardAnalyzer` now drives the inspection, gutter icons, inlay hints and the statistics scan. Results are cached per function (invalidated on any PSI change or settings change), so a file is no longer analysed three or four times per keystroke.
+- The separate annotator was removed: it duplicated the inspection and produced every violation twice in the editor.
+- Violations raised inside a nested composable are attributed to that nested function only, instead of being reported once per enclosing function.
+- Rule exceptions are logged instead of silently swallowed, and `ProcessCanceledException` is propagated so cancelled highlighting passes no longer stall.
+- Gutter icons are computed in the slow line-marker pass and clicking one opens the ComposeGuard tool window.
+- `Material2Usage` is a file-level check (imports) and is reported once per file rather than once per composable.
+- The built-in Android Lint suppressor now also silences `UnrememberedMutableState`, `AutoboxingStateCreation`, `FrequentlyChangedStateReadInComposition`, `UnnecessaryComposedModifier` and `ComposableLambdaParameterPosition` when the matching ComposeGuard rule is enabled, and respects each rule's own default-enabled state.
+- The settings page lists rules straight from the registry, so `DeferStateReads` and `ComponentDefaultsVisibility` now appear and can be toggled.
+
+### Fixed (Suppression)
+- `@Suppress(names = ["Rule"])`, `@Suppress("ALL")`, and `@Suppress` on an enclosing class or object are honoured.
+- `// noinspection A, B` comments with several ids, and comments separated from the declaration by blank lines, are honoured.
+- The "Suppress rule" quick fix works on classes and properties without a modifier list and merges into an existing `@Suppress`.
+
+### Fixed (Rules)
+- **ComposableNaming / ContentEmission / ModifierRequired** - Expression-bodied composables (`fun Label(text: String) = Text(text)`) are treated as Unit-returning; previously they were misclassified as value-returning and named in camelCase.
+- **ContentEmission / MultipleContentEmitters** - `ReportDrawn*` are non-emitting; statements inside `remember`, `derivedStateOf`, effects and scope functions no longer count as content emission, while emitters nested in `if`/`when`/loops do.
+- **EventParameterNaming** - Irregular participles (`onShown` → `onShow`, `onHidden` → `onHide`, `onDone` → `onDo`), doubled consonants (`onDropped` → `onDrop`), `-ied` (`onCopied` → `onCopy`) and silent-e verbs (`onSaved` → `onSave`) produce correct suggestions; ambiguous forms such as `onRead` or `onReset` are not flagged.
+- **CompositionLocalNaming** - The suggested name is capitalised (`contentColor` → `LocalContentColor`) and the quick fix no longer prefixes `Local` twice.
+- **ParameterOrdering** - A required trailing lambda after optional parameters is valid; the content-slot position check only fires with exactly one content slot.
+- **ExplicitDependencies** - ViewModel factory calls are only flagged when they initialise a property, not when used as an argument or inside navigation builders.
+- **ViewModelForwarding** - A ViewModel passed to a value-producing constructor (`remember { Holder(viewModel) }`) is not forwarding.
+- **ModifierTopMost** - `Dialog` is not a content emitter; the root modifier check works for expression bodies and for wrappers not in the emitter list.
+- **ModifierNaming / ModifierDefaultValue / ModifierRequired** - `override`, `actual`, abstract and local functions are skipped; every modifier-typed parameter is checked and the first one must be named `modifier`.
+- **ModifierOrder** - `clickable`/`toggleable`/`selectable` placed before `clip`, `background(shape)` or `border(shape)` is reported (the ripple escapes the shape) with a reorder fix that also handles non-adjacent calls; `triStateToggleable` is an interaction modifier.
+- **AvoidComposed** - `composed(factory = { })` is detected.
+- **DeferStateReads** - Only eager reads passed to `Modifier.offset/alpha/rotate/scale` (and other non-lambda modifiers) are reported, one per call; `derivedStateOf` values are not flagged. The lambda-modifier fix is offered only where a lambda overload exists and adds the required imports.
+- **RememberState** - Any `remember*` wrapper (including `rememberSaveable`) counts as remembered; state builders inside lambda-valued properties are ignored.
+- **TypeSpecificState** - `mutableStateOf` with a nullable declared type or a policy argument is not flagged.
+- **DerivedStateOfCandidate** - Computations inside `remember`, `derivedStateOf`, effects and `snapshotFlow` are not flagged.
+- **HoistState** - Per-item state declared inside `items { }` / lambdas with parameters is not flagged; delegated state (`by remember`) and `.value` assignments are recognised. The hoist fix rewrites assignments into callback calls and `.value` reads into the parameter.
+- **ContentSlotReused** - Invoking a slot in each branch of an `if`/`when` is reported, matching upstream.
+- **ComponentDefaultsVisibility** - Only the most visible overload of a composable is compared to its `Defaults` object.
+- **Material2Usage** - `import androidx.compose.material.*` is flagged; the Material 3 fix preserves import aliases.
+- **UnstableCollections** - Function-typed parameters are not flagged.
+- **LazyListContentType / LazyListMissingKey** - Positional `key`/`contentType` arguments and `itemsIndexed` are recognised; the add-key fix handles the `count` overload.
+- **EffectKeys** - Named-argument names are not mistaken for captured parameters.
+- **isMutableType** - `MutableState<T>` is no longer classified as a mutable collection type.
+
+### Fixed (Quick fixes)
+- Reorder-parameters and move-to-trailing-lambda fixes name the arguments at every call site first, so callers keep compiling.
+- Rename-parameter renames every reference (not just same-function usages) and is a no-op when the name already matches.
+- Move-modifier-to-root merges into an existing root modifier with `.then(...)` instead of dropping it.
+- Add-modifier-parameter inserts before content slots and defaulted lambdas only.
+- Add-explicit-parameter works on `LocalX.current` reads and inserts after the `modifier` parameter.
+- Use-immutable-collection no longer throws on a missing type reference; use-lifecycle-aware-collector leaves positional-argument calls untouched.
 
 ### Added
 - **New rule: ComponentDefaults Visibility** - Implements the upstream Compose Rules check ["ComponentDefaults object should match the composable visibility"](https://mrmans0n.github.io/compose-rules/rules/#componentdefaults-object-should-match-the-composable-visibility), the one catalog rule compose-guard did not yet cover. A `<Component>Defaults` object is flagged when its visibility differs from the composable it accompanies (e.g. a public `MyComponent` with a `private object MyComponentDefaults`), because a more-restricted defaults object stops callers from reading and building on those defaults. Matching visibility (both public, both internal, …) and composables with no defaults object are left alone. Registered in the COMPOSABLE category with a behavioral test suite.
@@ -10,6 +61,7 @@ All notable changes to the IntelliJ IDEA plugin will be documented in this file.
 
 ### Documentation
 - Brought the README and `DOCUMENTATION.md` in line with the full **37-rule** catalog. The README's three "36 rules" counts are corrected and the Rule Reference table now lists `ComponentDefaultsVisibility`. `DOCUMENTATION.md` (which still claimed "29 rules" and documented only 30) now states 37 and adds the seven previously-undocumented rules — `ModifierNaming`, `DerivedStateOfCandidate`, `FrequentRecomposition`, `DeferStateReads`, `ComponentDefaultsVisibility`, `LazyListMissingKey`, and `LazyListContentType` — each with wrong/correct code examples in its category.
+- Suppression ids in `DOCUMENTATION.md` corrected (`MultipleContentEmitters`, `Material2Usage`) and the seven missing ids added; per-rule severities now match the code. README severity for `LazyListMissingKey`, the tool-window name and the settings switch wording corrected. Plugin descriptions say 37 rules.
 
 ### Fixed (False Negatives)
 - **MultipleContentEmitters** - Emitters inside `if`/`when` branches are now counted. The emission count previously looked only at direct call children of the function body, so content inside a conditional was invisible — `Text("a"); if (show) { Image(...) }` (two pieces of content on one path) and `if (loading) { Text(...); Image(...) }` (two emitters in a single branch) both went unreported. Conditionals now contribute their heaviest single branch (only one branch executes), so genuine multiple emissions are flagged while either/or alternatives — `if (c) Text() else Text()`, one arm per `when` entry — are correctly treated as a single emission and left alone.

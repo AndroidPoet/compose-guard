@@ -15,6 +15,7 @@
  */
 package io.androidpoet.composeguard.rules.parameters
 
+import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
 import io.androidpoet.composeguard.quickfix.AddExplicitParameterFix
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
@@ -27,6 +28,8 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtParenthesizedExpression
+import org.jetbrains.kotlin.psi.KtProperty
 
 public class ExplicitDependenciesRule : ComposableFunctionRule() {
   override val id: String = "ExplicitDependencies"
@@ -114,6 +117,8 @@ public class ExplicitDependenciesRule : ComposableFunctionRule() {
 
       if (calleeName in viewModelFactories) {
         if (call.valueArguments.isNotEmpty()) continue
+        if (!call.isPropertyInitializer()) continue
+        if (isInNavigationContext(call)) continue
 
         val viewModelType = extractViewModelType(call)
         val quickFixes = if (viewModelType != null) {
@@ -156,7 +161,6 @@ public class ExplicitDependenciesRule : ComposableFunctionRule() {
           ),
         )
       }
-
     }
 
     // A CompositionLocal read is `LocalFoo.current` — a property access, NOT a call. Scanning only
@@ -203,8 +207,16 @@ public class ExplicitDependenciesRule : ComposableFunctionRule() {
     return violations
   }
 
-  private fun isInNavigationContext(function: KtNamedFunction): Boolean {
-    var parent = function.parent
+  private fun KtCallExpression.isPropertyInitializer(): Boolean {
+    var expr: PsiElement = this
+    while (expr.parent is KtDotQualifiedExpression || expr.parent is KtParenthesizedExpression) {
+      expr = expr.parent
+    }
+    return expr.parent is KtProperty
+  }
+
+  private fun isInNavigationContext(element: PsiElement): Boolean {
+    var parent = element.parent
     while (parent != null) {
       if (parent is KtCallExpression) {
         val callName = parent.calleeExpression?.text

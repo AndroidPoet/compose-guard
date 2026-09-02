@@ -50,6 +50,7 @@ public class MoveToTrailingLambdaFix : LocalQuickFix, HighPriorityAction {
     params.add(param)
 
     val factory = KtPsiFactory(project)
+    CallSiteRewriter.nameArgumentsAtCallSites(function, factory)
     val newParamTexts = params.map { it.text }
     val newParamListText = newParamTexts.joinToString(", ", "(", ")")
     val newParamList = factory.createParameterList(newParamListText)

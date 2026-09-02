@@ -18,16 +18,15 @@ package io.androidpoet.composeguard.linemarker
 import com.intellij.codeInsight.daemon.LineMarkerInfo
 import com.intellij.codeInsight.daemon.LineMarkerProvider
 import com.intellij.openapi.editor.markup.GutterIconRenderer
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.psi.PsiElement
 import com.intellij.ui.JBColor
 import com.intellij.util.ui.ColorIcon
 import com.intellij.util.ui.JBUI
-import io.androidpoet.composeguard.rules.AnalysisContext
-import io.androidpoet.composeguard.rules.ComposeRuleRegistry
+import io.androidpoet.composeguard.rules.ComposeGuardAnalyzer
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleSeverity
 import io.androidpoet.composeguard.rules.isComposable
-import io.androidpoet.composeguard.rules.isSuppressed
 import io.androidpoet.composeguard.settings.ComposeGuardSettingsState
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import java.awt.Color
@@ -38,60 +37,35 @@ public class ComposeGuardLineMarkerProvider : LineMarkerProvider {
   private val settings: ComposeGuardSettingsState
     get() = ComposeGuardSettingsState.getInstance()
 
-  public override fun getLineMarkerInfo(element: PsiElement): LineMarkerInfo<*>? {
-    if (!settings.showRuleGutterIcons) {
-      return null
+  public override fun getLineMarkerInfo(element: PsiElement): LineMarkerInfo<*>? = null
+
+  public override fun collectSlowLineMarkers(
+    elements: MutableList<out PsiElement>,
+    result: MutableCollection<in LineMarkerInfo<*>>,
+  ) {
+    if (!settings.showRuleGutterIcons) return
+    for (element in elements) {
+      val function = element.parent as? KtNamedFunction ?: continue
+      if (element != function.nameIdentifier || !function.isComposable()) continue
+      val violations = ComposeGuardAnalyzer.functionViolations(function)
+      if (violations.isEmpty()) continue
+      val tooltip = buildTooltip(violations)
+      result.add(
+        LineMarkerInfo(
+          element,
+          element.textRange,
+          getIcon(violations),
+          { tooltip },
+          { _, target -> openStatisticsToolWindow(target) },
+          GutterIconRenderer.Alignment.RIGHT,
+          { "ComposeGuard violations" },
+        ),
+      )
     }
-
-    val function = element.parent as? KtNamedFunction ?: return null
-
-    if (element != function.nameIdentifier) return null
-
-    if (!function.isComposable()) {
-      return null
-    }
-
-    val violations = analyzeFunction(function)
-
-    if (violations.isEmpty()) {
-      return null
-    }
-
-    val icon = getIcon(violations)
-    val tooltip = buildTooltip(violations)
-
-    return LineMarkerInfo(
-      element,
-      element.textRange,
-      icon,
-      { tooltip },
-      null,
-      GutterIconRenderer.Alignment.RIGHT,
-    )
   }
 
-  private fun analyzeFunction(function: KtNamedFunction): List<ComposeRuleViolation> {
-    val file = function.containingKtFile
-    val context = AnalysisContext(file, isOnTheFly = true)
-    val enabledRules = ComposeRuleRegistry.getEnabledRules()
-
-    val allViolations = mutableListOf<ComposeRuleViolation>()
-
-    for (rule in enabledRules) {
-      try {
-        val violations = rule.analyzeFunction(function, context)
-        for (violation in violations) {
-          // Respect suppression the same way the annotator and statistics scan do; otherwise a
-          // suppressed rule still colours the gutter and inflates the violation count even though
-          // its inline highlight is gone.
-          if (isSuppressed(violation.element, rule.id)) continue
-          allViolations.add(violation)
-        }
-      } catch (e: Exception) {
-      }
-    }
-
-    return allViolations
+  private fun openStatisticsToolWindow(element: PsiElement) {
+    ToolWindowManager.getInstance(element.project).getToolWindow("ComposeGuard")?.show()
   }
 
   private fun getIcon(violations: List<ComposeRuleViolation>): Icon {
@@ -133,7 +107,7 @@ public class ComposeGuardLineMarkerProvider : LineMarkerProvider {
         append("<br/>")
       }
 
-      append("<i>Click to view details</i>")
+      append("<i>Click to open the ComposeGuard tool window</i>")
       append("</body></html>")
     }
   }

@@ -28,6 +28,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtValueArgumentName
 
 public class EffectKeysRule : ComposableFunctionRule() {
   override val id: String = "EffectKeys"
@@ -116,6 +117,7 @@ public class EffectKeysRule : ComposableFunctionRule() {
     val body = lambda?.bodyExpression ?: return emptyList()
 
     return PsiTreeUtil.findChildrenOfType(body, KtNameReferenceExpression::class.java)
+      .filter { it.parent !is KtValueArgumentName }
       .map { it.getReferencedName() }
       .filter { it in paramNames && it !in keyTexts }
       .distinct()

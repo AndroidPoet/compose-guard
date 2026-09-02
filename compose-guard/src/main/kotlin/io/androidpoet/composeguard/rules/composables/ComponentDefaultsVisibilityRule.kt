@@ -23,6 +23,9 @@ import io.androidpoet.composeguard.rules.ComposableFunctionRule
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
+import io.androidpoet.composeguard.rules.isComposable
+import org.jetbrains.kotlin.lexer.KtModifierKeywordToken
+import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.visibilityModifierTypeOrDefault
@@ -42,8 +45,22 @@ public class ComponentDefaultsVisibilityRule : ComposableFunctionRule() {
   override val documentationUrl: String =
     "https://mrmans0n.github.io/compose-rules/rules/#componentdefaults-object-should-match-the-composable-visibility"
 
+  private fun mostVisibleOverload(function: KtNamedFunction, name: String): KtNamedFunction {
+    val overloads = PsiTreeUtil.findChildrenOfType(function.containingKtFile, KtNamedFunction::class.java)
+      .filter { it.name == name && it.isComposable() }
+    return overloads.minByOrNull { visibilityRank(it.visibilityModifierTypeOrDefault()) } ?: function
+  }
+
+  private fun visibilityRank(visibility: KtModifierKeywordToken): Int = when (visibility) {
+    KtTokens.PUBLIC_KEYWORD -> 0
+    KtTokens.PROTECTED_KEYWORD -> 1
+    KtTokens.INTERNAL_KEYWORD -> 2
+    else -> 3
+  }
+
   override fun doAnalyze(function: KtNamedFunction, context: AnalysisContext): List<ComposeRuleViolation> {
     val name = function.name ?: return emptyList()
+    if (mostVisibleOverload(function, name) != function) return emptyList()
     val defaultsName = "${name}Defaults"
 
     val defaultsObject = PsiTreeUtil.findChildrenOfType(

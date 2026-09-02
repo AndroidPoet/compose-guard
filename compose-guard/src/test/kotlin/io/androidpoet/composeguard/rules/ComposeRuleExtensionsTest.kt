@@ -42,8 +42,8 @@ class ComposeRuleExtensionsTest {
 
   @Test
   fun testIsMutableType_mutableState() {
-    assertTrue("MutableState<Boolean>".isMutableType())
-    assertTrue("MutableState".isMutableType())
+    assertFalse("MutableState<Boolean>".isMutableType())
+    assertFalse("MutableState".isMutableType())
   }
 
   @Test

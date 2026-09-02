@@ -188,7 +188,7 @@ guidelines. Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · �
 | `MovableContent` | `movableContentOf` is remembered | 🔴 |
 | `PreviewVisibility` | `@Preview` composables are `private` | 🟠 |
 | `ComponentDefaultsVisibility` | A `<Component>Defaults` object matches its composable's visibility | 🟠 |
-| `LazyListMissingKey` | Lazy list items provide a stable `key` | 🟠 |
+| `LazyListMissingKey` | Lazy list items provide a stable `key` | 🔵 |
 | `LazyListContentType` | Heterogeneous lazy lists set a `contentType` | 🔵 |
 
 ### Stricter
@@ -208,12 +208,12 @@ ComposeGuard includes a tool window that tracks rule violations across your proj
   <img src="art/dashboard.png" alt="ComposeGuard Statistics Dashboard"/>
 </p>
 
-- **Real-time statistics** — violation counts update as you code.
+- **On-demand project scan** — press **Scan Project** to count violations across every Kotlin file.
 - **Category breakdown** — see violations grouped by rule category.
 - **Rule-level details** — drill into specific rules.
 - **Project overview** — track overall code-quality trends.
 
-Open it from **View** → **Tool Windows** → **ComposeGuard Statistics**.
+Open it from **View** → **Tool Windows** → **ComposeGuard**, or click a ComposeGuard gutter icon.
 
 ## Configuration
 
@@ -223,7 +223,7 @@ Configure ComposeGuard at **Settings** → **Tools** → **ComposeGuard**.
   <img src="art/disablerules.png" alt="ComposeGuard Settings - Disable Rules"/>
 </p>
 
-- **Enable ComposeGuard** — master toggle for the whole plugin.
+- **Enable All Rules** — master switch that selects or clears every rule at once.
 - **Display options** — toggle gutter icons and inlay hints.
 - **Rule configuration** — enable/disable individual rules or entire categories.
 

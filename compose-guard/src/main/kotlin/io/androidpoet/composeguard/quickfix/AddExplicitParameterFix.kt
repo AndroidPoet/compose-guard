@@ -20,7 +20,9 @@ import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.util.PsiTreeUtil
+import io.androidpoet.composeguard.rules.containsTopLevelArrow
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
@@ -37,7 +39,8 @@ public class AddExplicitParameterFix(
 
   override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
     val element = descriptor.psiElement
-    val call = element as? KtCallExpression
+    val call = element as? KtDotQualifiedExpression
+      ?: element as? KtCallExpression
       ?: element.parent as? KtCallExpression
       ?: return
 
@@ -98,8 +101,10 @@ public class AddExplicitParameterFix(
 
   private fun findInsertIndex(params: List<org.jetbrains.kotlin.psi.KtParameter>): Int {
     for ((index, param) in params.withIndex()) {
+      val typeText = param.typeReference?.text ?: continue
+      if (typeText == "Modifier" || typeText.endsWith(".Modifier")) continue
       val hasDefault = param.hasDefaultValue()
-      val isLambda = param.typeReference?.text?.contains("->") == true
+      val isLambda = typeText.containsTopLevelArrow()
       if (hasDefault || isLambda) {
         return index
       }

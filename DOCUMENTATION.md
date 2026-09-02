@@ -112,7 +112,7 @@ val LocalTheme = compositionLocalOf { Theme.Light }
 ```
 
 #### PreviewNaming
-**Severity:** Warning
+**Severity:** Weak Warning
 
 Preview functions should contain "Preview" in their name.
 
@@ -129,7 +129,7 @@ private fun UserCardPreview() { }
 ```
 
 #### MultipreviewNaming
-**Severity:** Warning
+**Severity:** Weak Warning
 
 Multipreview annotations should start with `Previews`.
 
@@ -146,7 +146,7 @@ annotation class PreviewsLightDark
 ```
 
 #### EventParameterNaming
-**Severity:** Warning
+**Severity:** Weak Warning
 
 Event callback parameters should follow the `onX` pattern with present tense.
 
@@ -161,7 +161,7 @@ fun Button(onClick: () -> Unit) { }
 ```
 
 #### ComposableAnnotationNaming
-**Severity:** Warning
+**Severity:** Weak Warning
 
 Custom composable annotations should end with "Composable".
 
@@ -364,7 +364,7 @@ val count = remember { mutableIntStateOf(0) }
 ```
 
 #### HoistState
-**Severity:** Warning
+**Severity:** Info
 
 State should be hoisted to the appropriate parent level.
 
@@ -451,7 +451,7 @@ Box(modifier = Modifier.offset { IntOffset(scrollState.value, 0) })
 ### Parameter Rules
 
 #### ParameterOrdering
-**Severity:** Warning
+**Severity:** Weak Warning
 
 Parameters should be ordered: required params → modifier → optional params → content slot.
 
@@ -475,7 +475,7 @@ fun Card(
 ```
 
 #### TrailingLambda
-**Severity:** Warning
+**Severity:** Weak Warning
 
 Content slot parameters should be last to enable trailing lambda syntax.
 
@@ -515,7 +515,7 @@ fun ItemList(items: ImmutableList<Item>) { }
 ```
 
 #### ExplicitDependencies
-**Severity:** Info
+**Severity:** Weak Warning
 
 ViewModel and DI dependencies should be explicit parameters.
 
@@ -585,7 +585,7 @@ fun rememberCounter(): State<Int> {
 }
 ```
 
-#### MultipleContent
+#### MultipleContentEmitters
 **Severity:** Warning
 
 Don't emit multiple top-level layout nodes.
@@ -744,7 +744,7 @@ object BadgeDefaults {
 ```
 
 #### LazyListMissingKey
-**Severity:** Warning
+**Severity:** Info
 
 `items` in a lazy list should provide a stable `key` so Compose can track items across data changes.
 
@@ -788,7 +788,7 @@ LazyColumn {
 
 These rules are enabled by default but can be disabled if they don't fit your project.
 
-#### Material2
+#### Material2Usage
 **Severity:** Info
 
 Detects Material 2 usage and suggests migration to Material 3.
@@ -868,12 +868,23 @@ fun myComposable() { }
 @Suppress("ComposableNaming", "ModifierRequired")
 @Composable
 fun myComposable() { }
+
+// The named-argument form and @Suppress("ALL") are honoured too
+@Suppress(names = ["ComposableNaming"])
+@Composable
+fun myComposable() { }
 ```
+
+`@Suppress` on an enclosing class or object applies to every declaration inside it.
 
 ### Using IntelliJ Comment
 
 ```kotlin
 // noinspection ComposableNaming
+@Composable
+fun myComposable() { }
+
+// noinspection ComposableNaming, ModifierRequired
 @Composable
 fun myComposable() { }
 ```
@@ -883,11 +894,11 @@ fun myComposable() { }
 | Category | Rule IDs |
 |----------|----------|
 | Naming | `ComposableNaming`, `CompositionLocalNaming`, `PreviewNaming`, `MultipreviewNaming`, `EventParameterNaming`, `ComposableAnnotationNaming` |
-| Modifier | `ModifierRequired`, `ModifierDefaultValue`, `ModifierTopMost`, `ModifierReuse`, `ModifierOrder`, `AvoidComposed` |
-| State | `RememberState`, `TypeSpecificState`, `HoistState`, `MutableStateParameter` |
+| Modifier | `ModifierRequired`, `ModifierDefaultValue`, `ModifierNaming`, `ModifierTopMost`, `ModifierReuse`, `ModifierOrder`, `AvoidComposed` |
+| State | `RememberState`, `TypeSpecificState`, `HoistState`, `MutableStateParameter`, `DerivedStateOfCandidate`, `FrequentRecomposition`, `DeferStateReads` |
 | Parameter | `ParameterOrdering`, `TrailingLambda`, `MutableParameter`, `ExplicitDependencies`, `ViewModelForwarding` |
-| Composable | `ContentEmission`, `MultipleContent`, `ContentSlotReused`, `EffectKeys`, `LambdaParameterInEffect`, `MovableContent`, `PreviewVisibility` |
-| Stricter | `Material2`, `UnstableCollections` |
+| Composable | `ContentEmission`, `MultipleContentEmitters`, `ContentSlotReused`, `EffectKeys`, `LambdaParameterInEffect`, `MovableContent`, `PreviewVisibility`, `ComponentDefaultsVisibility`, `LazyListMissingKey`, `LazyListContentType` |
+| Stricter | `Material2Usage`, `UnstableCollections` |
 
 ---
 

@@ -25,6 +25,7 @@ import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtProperty
 
 public class TypeSpecificStateRule : ComposableFunctionRule() {
 
@@ -64,6 +65,8 @@ public class TypeSpecificStateRule : ComposableFunctionRule() {
       val calleeName = call.calleeExpression?.text ?: continue
 
       if (calleeName == "mutableStateOf") {
+        if (call.valueArguments.size > 1) continue
+        if (hasNullableDeclaredType(call)) continue
         val typeArgumentList = call.typeArgumentList
         if (typeArgumentList != null) {
           val typeText = typeArgumentList.arguments.firstOrNull()?.text
@@ -122,6 +125,13 @@ public class TypeSpecificStateRule : ComposableFunctionRule() {
     }
 
     return violations
+  }
+
+  private fun hasNullableDeclaredType(call: KtCallExpression): Boolean {
+    val property = PsiTreeUtil.getParentOfType(call, KtProperty::class.java, true, KtNamedFunction::class.java)
+      ?: return false
+    val typeText = property.typeReference?.text?.replace(" ", "") ?: return false
+    return typeText.endsWith("?") || typeText.contains("?>")
   }
 
   private fun inferPrimitiveType(argText: String): String? {

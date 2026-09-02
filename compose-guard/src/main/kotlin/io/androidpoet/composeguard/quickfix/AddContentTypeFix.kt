@@ -21,6 +21,7 @@ import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtValueArgument
@@ -181,6 +182,7 @@ public class AddContentTypeFix : LocalQuickFix, HighPriorityAction {
     trailingLambda: String,
   ): String {
     val namedArgs = mutableListOf<String>()
+    val firstParamName = if (isCountOverload(valueArguments)) "count" else "items"
     var effectiveTrailingLambda = trailingLambda
     var positionalIndex = 0
 
@@ -204,7 +206,7 @@ public class AddContentTypeFix : LocalQuickFix, HighPriorityAction {
           continue
         }
         when (positionalIndex) {
-          0 -> namedArgs.add("items = $argValue")
+          0 -> namedArgs.add("$firstParamName = $argValue")
           else -> namedArgs.add(argValue)
         }
         positionalIndex++
@@ -256,6 +258,14 @@ public class AddContentTypeFix : LocalQuickFix, HighPriorityAction {
     namedArgs.add("contentType = { _, _ -> \"$contentTypeName\" }")
 
     return "$calleeName(${namedArgs.joinToString(", ")}) $effectiveTrailingLambda"
+  }
+
+  private fun isCountOverload(valueArguments: List<KtValueArgument>): Boolean {
+    val first = valueArguments.firstOrNull { it.getArgumentExpression() !is KtLambdaExpression } ?: return false
+    val name = first.getArgumentName()?.asName?.asString()
+    if (name == "count") return true
+    if (name != null) return false
+    return first.getArgumentExpression() is KtConstantExpression
   }
 
   private fun hasContentTypeParameter(callExpression: KtCallExpression): Boolean {

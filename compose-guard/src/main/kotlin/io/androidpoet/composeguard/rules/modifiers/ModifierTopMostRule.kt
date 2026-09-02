@@ -24,8 +24,8 @@ import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
 import io.androidpoet.composeguard.rules.getModifierParameter
-import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtLambdaArgument
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtValueArgument
@@ -53,7 +53,7 @@ public class ModifierTopMostRule : ComposableFunctionRule() {
     "Box", "Column", "Row", "Surface", "Card", "Scaffold",
     "LazyColumn", "LazyRow", "LazyVerticalGrid", "LazyHorizontalGrid",
     "ConstraintLayout", "FlowRow", "FlowColumn", "BoxWithConstraints",
-    "AlertDialog", "Dialog", "ModalBottomSheet", "BottomSheet",
+    "AlertDialog", "ModalBottomSheet", "BottomSheet",
     "NavigationRail", "NavigationBar", "TopAppBar", "BottomAppBar",
   )
 
@@ -77,7 +77,7 @@ public class ModifierTopMostRule : ComposableFunctionRule() {
     val modifierParam = function.getModifierParameter() ?: return emptyList()
     val modifierName = modifierParam.name ?: return emptyList()
 
-    val body = function.bodyBlockExpression ?: return emptyList()
+    val body = function.bodyExpression ?: function.bodyBlockExpression ?: return emptyList()
 
     val allCalls = PsiTreeUtil.findChildrenOfType(body, KtCallExpression::class.java)
 
@@ -89,9 +89,7 @@ public class ModifierTopMostRule : ComposableFunctionRule() {
       val callName = call.calleeExpression?.text ?: continue
       if (!callName.first().isUpperCase()) continue
 
-      val hasContentEmitterParent = hasParentContentEmitter(call, body)
-
-      if (hasContentEmitterParent && isContentEmitterName(callName)) {
+      if (hasParentContentEmitter(call, body)) {
         violations.add(
           createViolation(
             element = modifierArgument,
@@ -133,7 +131,7 @@ public class ModifierTopMostRule : ComposableFunctionRule() {
     val valueArguments = call.valueArgumentList?.arguments ?: return null
     for (arg in valueArguments) {
       val argName = arg.getArgumentName()?.asName?.asString()
-      val argExpr = arg.getArgumentExpression()?.text ?: continue
+      val argExpr = arg.getArgumentExpression()?.text?.replace(Regex("""\s+"""), "") ?: continue
 
       if ((argName == "modifier" || argName == null) &&
         (argExpr == modifierName || argExpr.startsWith("$modifierName."))
@@ -144,7 +142,7 @@ public class ModifierTopMostRule : ComposableFunctionRule() {
     return null
   }
 
-  private fun hasParentContentEmitter(call: KtCallExpression, functionBody: KtBlockExpression): Boolean {
+  private fun hasParentContentEmitter(call: KtCallExpression, functionBody: KtExpression): Boolean {
     for (parent in call.parents) {
       if (parent == functionBody) break
 

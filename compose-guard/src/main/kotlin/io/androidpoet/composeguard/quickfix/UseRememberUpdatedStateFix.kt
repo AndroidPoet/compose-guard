@@ -93,7 +93,7 @@ public class UseRememberUpdatedStateFix(
     val properties = PsiTreeUtil.findChildrenOfType(body, org.jetbrains.kotlin.psi.KtProperty::class.java)
     return properties.any { prop ->
       val initializer = prop.delegateExpression?.text ?: prop.initializer?.text ?: ""
-      initializer.contains("rememberUpdatedState") && initializer.contains(lambdaName)
+      Regex("""rememberUpdatedState\(\s*""" + Regex.escape(lambdaName) + """\s*\)""").containsMatchIn(initializer)
     }
   }
 

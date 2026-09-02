@@ -19,8 +19,11 @@ import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiWhiteSpace
+import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.psi.KtAnnotated
 import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.KtCollectionLiteralExpression
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
@@ -215,25 +218,18 @@ public fun isSuppressed(element: PsiElement, ruleId: String): Boolean {
       if (suppressAnnotation != null) {
         val valueArguments = suppressAnnotation.valueArgumentList?.arguments ?: emptyList()
         for (arg in valueArguments) {
-          val argText = arg.getArgumentExpression()?.text?.trim('"') ?: continue
-          if (argText == ruleId) {
-            return true
+          val expression = arg.getArgumentExpression() ?: continue
+          val names = if (expression is KtCollectionLiteralExpression) {
+            expression.getInnerExpressions().map { it.text.trim('"') }
+          } else {
+            listOf(expression.text.trim('"'))
           }
+          if (names.any { it == ruleId || it == "ALL" }) return true
         }
       }
     }
 
-    if (current is KtAnnotated) {
-      val prevSibling = current.prevSibling
-      if (prevSibling is PsiComment) {
-        val commentText = prevSibling.text
-        if (commentText.contains("noinspection", ignoreCase = true) &&
-          commentText.contains(ruleId)
-        ) {
-          return true
-        }
-      }
-    }
+    if (current is KtAnnotated && leadingComments(current).any { it.suppressesRule(ruleId) }) return true
 
     if (current is KtFile) break
 
@@ -241,4 +237,24 @@ public fun isSuppressed(element: PsiElement, ruleId: String): Boolean {
   }
 
   return false
+}
+
+private fun leadingComments(declaration: PsiElement): List<PsiComment> {
+  val comments = mutableListOf<PsiComment>()
+  var child = declaration.firstChild
+  while (child is PsiComment || child is PsiWhiteSpace) {
+    if (child is PsiComment) comments.add(child)
+    child = child.nextSibling
+  }
+  var previous = PsiTreeUtil.skipWhitespacesBackward(declaration)
+  while (previous is PsiComment) {
+    comments.add(previous)
+    previous = PsiTreeUtil.skipWhitespacesBackward(previous)
+  }
+  return comments
+}
+
+private fun PsiComment.suppressesRule(ruleId: String): Boolean {
+  val body = text.substringAfter("noinspection", missingDelimiterValue = "").ifEmpty { return false }
+  return body.split(',', ' ', '\t').map { it.trim() }.any { it == ruleId }
 }

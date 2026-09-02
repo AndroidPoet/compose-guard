@@ -25,6 +25,8 @@ import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
+import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 
@@ -81,6 +83,8 @@ public class DeferStateReadsRule : ComposableFunctionRule() {
     ),
   )
 
+  private val convertibleModifiers = setOf("offset", "alpha", "rotate", "scale")
+
   private val frequentlyChangingStatePatterns = setOf(
     "animateFloatAsState",
     "animateDpAsState",
@@ -93,7 +97,6 @@ public class DeferStateReadsRule : ComposableFunctionRule() {
     "scrollState",
     "lazyListState",
     "pagerState",
-    "derivedStateOf",
   )
 
   override fun doAnalyze(
@@ -104,14 +107,42 @@ public class DeferStateReadsRule : ComposableFunctionRule() {
     val body = function.bodyExpression ?: function.bodyBlockExpression ?: return emptyList()
 
     val frequentlyChangingState = findFrequentlyChangingState(body)
+    if (frequentlyChangingState.isEmpty()) return emptyList()
 
-    val dotExpressions = PsiTreeUtil.findChildrenOfType(body, KtDotQualifiedExpression::class.java)
+    val calls = PsiTreeUtil.findChildrenOfType(body, KtCallExpression::class.java)
+    for (call in calls) {
+      val modifierName = call.calleeExpression?.text ?: continue
+      val alternative = modifiersWithLambdaAlternatives[modifierName] ?: continue
+      if (call.lambdaArguments.isNotEmpty()) continue
+      if (call.valueArguments.any { it.getArgumentExpression() is KtLambdaExpression }) continue
+      val qualified = call.parent as? KtDotQualifiedExpression ?: continue
+      if (qualified.selectorExpression != call || !isModifierChain(qualified)) continue
+      val args = call.valueArgumentList?.text ?: continue
+      if (frequentlyChangingState.none { containsIdentifier(args, it) }) continue
 
-    for (dotExpr in dotExpressions) {
-      checkModifierChain(dotExpr, frequentlyChangingState, violations)
+      violations.add(
+        createViolation(
+          element = call,
+          message = "Consider deferring state read in .$modifierName() for better performance",
+          tooltip = buildTooltip(modifierName, alternative),
+          quickFixes = listOfNotNull(
+            UseLambdaModifierFix(modifierName, alternative.lambdaVersion).takeIf { modifierName in convertibleModifiers },
+            SuppressComposeRuleFix(id),
+          ),
+        ),
+      )
     }
 
     return violations
+  }
+
+  private fun isModifierChain(expression: KtDotQualifiedExpression): Boolean {
+    var current: KtExpression = expression
+    while (current is KtDotQualifiedExpression) {
+      current = current.receiverExpression
+    }
+    val base = current.text.substringAfterLast('.')
+    return base == "Modifier" || base.endsWith("modifier") || base.endsWith("Modifier")
   }
 
   private fun findFrequentlyChangingState(body: com.intellij.psi.PsiElement): Set<String> {
@@ -140,65 +171,10 @@ public class DeferStateReadsRule : ComposableFunctionRule() {
     return stateNames
   }
 
-  private fun checkModifierChain(
-    dotExpr: KtDotQualifiedExpression,
-    frequentlyChangingState: Set<String>,
-    violations: MutableList<ComposeRuleViolation>,
-  ) {
-    val text = dotExpr.text
-
-    if (!text.contains("Modifier")) return
-
-    for ((modifierName, alternative) in modifiersWithLambdaAlternatives) {
-      val nonLambdaPattern = Regex("""\.$modifierName\s*\((?!\s*\{)([^)]+)\)""")
-      val matches = nonLambdaPattern.findAll(text)
-
-      for (match in matches) {
-        val args = match.groupValues.getOrNull(1) ?: continue
-
-        val usesFrequentState = frequentlyChangingState.any { stateName ->
-          containsIdentifier(args, stateName)
-        }
-
-        val usesDpOrSp = args.contains(".dp") || args.contains(".sp")
-
-        if (usesFrequentState || (usesDpOrSp && hasStateReference(args, frequentlyChangingState))) {
-          val callExpr = findModifierCall(dotExpr, modifierName)
-          if (callExpr != null) {
-            violations.add(
-              createViolation(
-                element = callExpr,
-                message = "Consider deferring state read in .$modifierName() for better performance",
-                tooltip = buildTooltip(modifierName, alternative),
-                quickFixes = listOf(
-                  UseLambdaModifierFix(modifierName, alternative.lambdaVersion),
-                  SuppressComposeRuleFix(id),
-                ),
-              ),
-            )
-          }
-        }
-      }
-    }
-  }
-
-  private fun hasStateReference(args: String, frequentlyChangingState: Set<String>): Boolean {
-    return frequentlyChangingState.any { stateName ->
-      containsIdentifier(args, stateName)
-    }
-  }
-
-  // Match the state name as a whole identifier, not a raw substring: an animated state named "x"
-  // must not be considered "read" just because an unrelated arg like `maxWidth` contains the letter.
   private fun containsIdentifier(text: String, identifier: String): Boolean {
     if (identifier.isEmpty()) return false
     return Regex("(?<![A-Za-z0-9_])" + Regex.escape(identifier) + "(?![A-Za-z0-9_])")
       .containsMatchIn(text)
-  }
-
-  private fun findModifierCall(dotExpr: KtDotQualifiedExpression, modifierName: String): KtCallExpression? {
-    val calls = PsiTreeUtil.findChildrenOfType(dotExpr, KtCallExpression::class.java)
-    return calls.find { it.calleeExpression?.text == modifierName }
   }
 
   private fun buildTooltip(modifierName: String, alternative: LambdaAlternative): String {

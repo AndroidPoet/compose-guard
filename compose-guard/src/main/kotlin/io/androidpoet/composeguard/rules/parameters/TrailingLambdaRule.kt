@@ -22,9 +22,13 @@ import io.androidpoet.composeguard.rules.ComposableFunctionRule
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
+import io.androidpoet.composeguard.rules.containsTopLevelArrow
+import io.androidpoet.composeguard.rules.emitsComposableContent
+import io.androidpoet.composeguard.rules.hasModifierParameter
 import io.androidpoet.composeguard.rules.isComposableLambda
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtParameter
 
 public class TrailingLambdaRule : ComposableFunctionRule() {
   override val id: String = "TrailingLambda"
@@ -44,7 +48,7 @@ public class TrailingLambdaRule : ComposableFunctionRule() {
     val violations = mutableListOf<ComposeRuleViolation>()
     val lastParam = params.last()
 
-    if (lastParam.name?.let(::isEventLambdaName) == true && params.any { it.isComposableLambda() }) {
+    if (lastParam.isTrailingEventLambda() && function.isSlotStyleComposable()) {
       violations.add(
         createViolation(
           element = lastParam.nameIdentifier ?: lastParam,
@@ -79,6 +83,19 @@ public class TrailingLambdaRule : ComposableFunctionRule() {
     }
 
     return violations
+  }
+
+  private fun KtNamedFunction.isSlotStyleComposable(): Boolean {
+    return valueParameters.any { it.isComposableLambda() } ||
+      (hasModifierParameter() && emitsComposableContent())
+  }
+
+  private fun KtParameter.isTrailingEventLambda(): Boolean {
+    val paramName = name ?: return false
+    if (!isEventLambdaName(paramName)) return false
+    if (hasDefaultValue()) return false
+    val typeText = typeReference?.text ?: return false
+    return typeText.containsTopLevelArrow() && !typeText.contains("@Composable")
   }
 
   internal fun isEventLambdaName(name: String): Boolean {

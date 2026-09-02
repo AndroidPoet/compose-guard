@@ -21,6 +21,7 @@ import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
+import io.androidpoet.composeguard.rules.containsTopLevelArrow
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtPsiFactory
@@ -48,6 +49,7 @@ public class ReorderParametersFix(
     if (originalNames == sortedNames) return
 
     val factory = KtPsiFactory(project)
+    CallSiteRewriter.nameArgumentsAtCallSites(function, factory)
     val newParamTexts = sortedParams.map { it.text }
     val dummyFunction = factory.createFunction("fun dummy(${newParamTexts.joinToString(", ")}) {}")
     val newParamList = dummyFunction.valueParameterList ?: return
@@ -127,7 +129,7 @@ public class ReorderParametersFix(
       return false
     }
 
-    return typeText.contains("@Composable") && typeText.contains("->")
+    return typeText.contains("@Composable") && typeText.containsTopLevelArrow()
   }
 
   private fun isModifierParam(param: KtParameter): Boolean {

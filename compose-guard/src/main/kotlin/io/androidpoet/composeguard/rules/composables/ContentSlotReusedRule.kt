@@ -22,8 +22,6 @@ import io.androidpoet.composeguard.rules.ComposableFunctionRule
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
-import io.androidpoet.composeguard.rules.anyCoOccurringPair
-import io.androidpoet.composeguard.rules.arePsiMutuallyExclusive
 import io.androidpoet.composeguard.rules.isComposableLambda
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
@@ -92,44 +90,33 @@ public class ContentSlotReusedRule : ComposableFunctionRule() {
 
     for ((slotName, invocations) in invocationCounts) {
       if (invocations.size <= 1) continue
-      // Invoking a slot once per branch of an if/when is the correct single-use pattern; only a
-      // reuse reachable on the same pass should be reported.
-      if (!anyCoOccurringPair(invocations)) continue
-
       for (i in 1 until invocations.size) {
-        val current = invocations[i]
-        val coOccursWithEarlier = (0 until i).any { !arePsiMutuallyExclusive(invocations[it], current) }
-        if (coOccursWithEarlier) {
-          violations.add(
-            createViolation(
-              element = invocations[i],
-              message = "Content slot '$slotName' is invoked multiple times",
-              tooltip = """
-                The content slot '$slotName' is being invoked ${invocations.size} times.
-                This can cause the slot's internal state to be lost or behave unexpectedly.
+        violations.add(
+          createViolation(
+            element = invocations[i],
+            message = "Content slot '$slotName' is invoked multiple times",
+            tooltip = """
+              The content slot '$slotName' is being invoked ${invocations.size} times.
+              When the invoking branch changes, the slot's content is disposed and recomposed,
+              so its internal state is lost.
 
-                To preserve internal state, wrap the slot in movableContentOf:
+              To preserve internal state, wrap the slot in movableContentOf:
 
-                @Composable
-                fun MyComposable($slotName: @Composable () -> Unit) {
-                    val movableContent = remember {
-                        movableContentOf { $slotName() }
-                    }
-
-                    if (condition) {
-                        movableContent()
-                    } else {
-                        movableContent()  // State is preserved!
-                    }
-                }
-
-                This ensures the content's state is maintained regardless of
-                which code path invokes it.
-              """.trimIndent(),
-              quickFixes = listOf(SuppressComposeRuleFix(id)),
-            ),
-          )
-        }
+              @Composable
+              fun MyComposable($slotName: @Composable () -> Unit) {
+                  val movableContent = remember {
+                      movableContentOf { $slotName() }
+                  }
+                  if (condition) {
+                      movableContent()
+                  } else {
+                      movableContent()  // State is preserved!
+                  }
+              }
+            """.trimIndent(),
+            quickFixes = listOf(SuppressComposeRuleFix(id)),
+          ),
+        )
       }
     }
 

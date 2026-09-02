@@ -19,12 +19,9 @@ import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.psi.PsiElementVisitor
 import io.androidpoet.composeguard.rules.AnalysisContext
-import io.androidpoet.composeguard.rules.AnnotationClassRule
-import io.androidpoet.composeguard.rules.AnyFunctionRule
+import io.androidpoet.composeguard.rules.ComposeGuardAnalyzer
 import io.androidpoet.composeguard.rules.ComposeRuleRegistry
-import io.androidpoet.composeguard.rules.isComposable
-import io.androidpoet.composeguard.rules.isCompositionLocal
-import io.androidpoet.composeguard.rules.isSuppressed
+import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
@@ -35,97 +32,46 @@ public class ComposeGuardInspection : LocalInspectionTool() {
 
   override fun buildVisitor(holder: ProblemsHolder, isOnTheFly: Boolean): PsiElementVisitor {
     val file = holder.file as? KtFile ?: return PsiElementVisitor.EMPTY_VISITOR
-    val context = AnalysisContext(file, isOnTheFly)
-    val enabledRules = ComposeRuleRegistry.getEnabledRules()
-
-    if (enabledRules.isEmpty()) {
+    if (ComposeRuleRegistry.getEnabledRules().isEmpty()) {
       return PsiElementVisitor.EMPTY_VISITOR
     }
+    val context = AnalysisContext(file, isOnTheFly)
 
     return object : KtVisitorVoid() {
+      override fun visitKtFile(file: KtFile) {
+        super.visitKtFile(file)
+        ComposeGuardAnalyzer.analyzeFile(file, context).forEach { holder.register(it) }
+      }
+
       override fun visitNamedFunction(function: KtNamedFunction) {
         super.visitNamedFunction(function)
-
-        val isComposable = function.isComposable()
-
-        for (rule in enabledRules) {
-          try {
-            val shouldRun = when {
-              rule is AnyFunctionRule && !rule.requiresComposable -> true
-              isComposable -> true
-              else -> false
-            }
-
-            if (!shouldRun) continue
-
-            val violations = rule.analyzeFunction(function, context)
-            for (violation in violations) {
-              if (isSuppressed(violation.element, rule.id)) continue
-
-              holder.registerProblem(
-                violation.element,
-                "[${rule.id}] ${violation.message}",
-                violation.highlightType,
-                *violation.quickFixes.toTypedArray(),
-              )
-            }
-          } catch (e: Exception) {
-          }
+        val violations = if (isOnTheFly) {
+          ComposeGuardAnalyzer.functionViolations(function)
+        } else {
+          ComposeGuardAnalyzer.analyzeFunction(function, context)
         }
+        violations.forEach { holder.register(it) }
       }
 
       override fun visitProperty(property: KtProperty) {
         super.visitProperty(property)
-
-        if (!property.isCompositionLocal()) {
-          return
-        }
-
-        for (rule in enabledRules) {
-          try {
-            val violations = rule.analyzeProperty(property, context)
-            for (violation in violations) {
-              if (isSuppressed(violation.element, rule.id)) continue
-
-              holder.registerProblem(
-                violation.element,
-                "[${rule.id}] ${violation.message}",
-                violation.highlightType,
-                *violation.quickFixes.toTypedArray(),
-              )
-            }
-          } catch (e: Exception) {
-          }
-        }
+        ComposeGuardAnalyzer.analyzeProperty(property, context).forEach { holder.register(it) }
       }
 
       override fun visitClass(klass: KtClass) {
         super.visitClass(klass)
-
-        if (!klass.isAnnotation()) {
-          return
-        }
-
-        for (rule in enabledRules) {
-          try {
-            if (rule !is AnnotationClassRule) continue
-
-            val violations = rule.analyzeClass(klass, context)
-            for (violation in violations) {
-              if (isSuppressed(violation.element, rule.id)) continue
-
-              holder.registerProblem(
-                violation.element,
-                "[${rule.id}] ${violation.message}",
-                violation.highlightType,
-                *violation.quickFixes.toTypedArray(),
-              )
-            }
-          } catch (e: Exception) {
-          }
-        }
+        ComposeGuardAnalyzer.analyzeClass(klass, context).forEach { holder.register(it) }
       }
     }
+  }
+
+  private fun ProblemsHolder.register(violation: ComposeRuleViolation) {
+    registerProblem(
+      violation.element,
+      "[${violation.rule.id}] ${violation.message}",
+      violation.highlightType,
+      *violation.quickFixes.toTypedArray(),
+    )
   }
 
   override fun getDisplayName(): String = "Compose Rules"

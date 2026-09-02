@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 class ComposeRuleRegistryTest {
 
   @Test
-  fun testGetAllRules_returns36Rules() {
+  fun testGetAllRules_returns37Rules() {
     val rules = ComposeRuleRegistry.getAllRules()
 
     assertEquals(37, rules.size)

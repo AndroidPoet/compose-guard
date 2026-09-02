@@ -24,7 +24,7 @@ kotlin {
 }
 
 group = "io.androidpoet"
-version = "1.2.4"
+version = "1.2.5"
 
 repositories {
   mavenCentral()
@@ -62,7 +62,7 @@ intellijPlatform {
             <br/><br/>
             <b>Features:</b>
             <ul>
-                <li>36 Compose Rules: Naming, modifiers, state, parameters, composables, and stricter checks</li>
+                <li>37 Compose Rules: Naming, modifiers, state, parameters, composables, and stricter checks</li>
                 <li>Real-time Highlighting: See violations as you type</li>
                 <li>Gutter Icons: Visual indicators for composable rule status</li>
                 <li>Inline Hints: Parameter-level rule violation hints</li>
@@ -74,6 +74,16 @@ intellijPlatform {
             Based on <a href="https://mrmans0n.github.io/compose-rules/">Compose Rules</a> documentation.
         """.trimIndent()
     changeNotes = """
+            <b>1.2.5</b>
+            <ul>
+                <li><b>Fixed #1 (TrailingLambda)</b>: a trailing event handler such as <code>onClick: () -> Unit</code> is now reported on any content-emitting composable with a <code>modifier</code>, not only on composables that also declare a <code>@Composable</code> slot.</li>
+                <li><b>Single analysis pipeline</b>: the inspection, gutter icons, inlay hints and the statistics scan share one cached analyzer. The duplicate annotator is gone, so violations no longer appear twice, and nested composables are reported once.</li>
+                <li><b>Suppression</b>: <code>@Suppress(names = [...])</code>, <code>@Suppress("ALL")</code>, class-level <code>@Suppress</code> and multi-id <code>// noinspection</code> comments are honoured. The built-in Lint suppressor also covers UnrememberedMutableState, AutoboxingStateCreation, FrequentlyChangedStateReadInComposition, UnnecessaryComposedModifier and ComposableLambdaParameterPosition.</li>
+                <li><b>Rule fixes</b>: expression-bodied composables count as Unit-returning; EventParameterNaming handles irregular participles and silent-e verbs; CompositionLocalNaming suggests a capitalised name; ParameterOrdering accepts a required trailing lambda; ModifierOrder flags <code>clickable</code> before <code>clip</code>/shaped <code>background</code>; DeferStateReads only reports eager reads in non-lambda modifiers; RememberState accepts every <code>remember*</code> wrapper; TypeSpecificState skips nullable state; HoistState skips per-item state inside <code>items { }</code>; ContentSlotReused reports per-branch invocation; Material2Usage flags star imports and reports once per file; plus fixes in ExplicitDependencies, ViewModelForwarding, ModifierTopMost, ModifierNaming, ModifierDefaultValue, AvoidComposed, DerivedStateOfCandidate, ComponentDefaultsVisibility, UnstableCollections, LazyListContentType, LazyListMissingKey and EffectKeys.</li>
+                <li><b>Quick fixes</b>: reorder/move-to-trailing fixes name arguments at call sites first; rename-parameter updates every reference; move-modifier-to-root merges with an existing root modifier; add-modifier-parameter, add-explicit-parameter, add-key, add-contentType, use-lambda-modifier, use-Material3 (keeps aliases) and the Suppress fix were corrected.</li>
+                <li><b>Settings</b>: rules are listed from the registry, so DeferStateReads and ComponentDefaultsVisibility can be toggled. Rule errors are logged instead of swallowed.</li>
+                <li><b>Docs</b>: suppression ids and per-rule severities corrected.</li>
+            </ul>
             <b>1.2.4</b>
             <ul>
                 <li><b>More False-Positive Fixes (second pass)</b>:</li>

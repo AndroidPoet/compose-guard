@@ -49,7 +49,7 @@ public class EventParameterNamingRule : ComposableFunctionRule() {
 
       if (!typeText.contains("->")) continue
 
-      if (name.startsWith("on") && name.endsWith("ed") && isLikelyPastTense(name)) {
+      if (name.length > 2 && name.startsWith("on") && name[2].isUpperCase() && isLikelyPastTense(name)) {
         val suggestedName = convertPastTenseToPresent(name)
         violations.add(
           createViolation(
@@ -70,83 +70,123 @@ public class EventParameterNamingRule : ComposableFunctionRule() {
 
   private fun isLikelyPastTense(name: String): Boolean {
     val word = name.removePrefix("on").lowercase()
+    if (word in irregularPastParticiples) return true
+    if (!word.endsWith("ed")) return false
     if (word.length < 4) return false
     if (word in notPastTenseEdWords) return false
-    // -eed words (proceed, exceed, speed, feed...) are present tense or nouns, never `verb+ed`.
     if (word.endsWith("eed")) return false
-    // The stem (word minus "ed") must be long enough to be a real verb root; this also rejects
-    // tiny accidental matches like onFed/onWed.
-    val stem = word.dropLast(2)
-    return stem.length >= 3
+    return word.dropLast(2).length >= 3
   }
 
   private fun convertPastTenseToPresent(name: String): String {
-    if (!name.endsWith("ed")) return name
-
-    val withoutEd = name.dropLast(2)
-
-    if (withoutEd.length >= 2) {
-      val lastChar = withoutEd.last()
-      val secondLastChar = withoutEd[withoutEd.length - 2]
-
-      if (lastChar == secondLastChar && lastChar.isConsonant()) {
-        // English never doubles 's' for the past tense — a root ending in "ss" (press, miss,
-        // dismiss, pass, cross, address) already ends that way, so keep both and return as-is
-        // (dropping an 's' gives onPres; falling through to the silent-e logic gives onPresse).
-        // Other doubled finals come from past-tense doubling (stopped -> stop): strip one.
-        return if (lastChar.lowercaseChar() == 's') withoutEd else withoutEd.dropLast(1)
+    val prefix = name.take(2)
+    val word = name.drop(2)
+    val lower = word.lowercase()
+    irregularPastParticiples[lower]?.let { return prefix + it.replaceFirstChar { c -> c.uppercase() } }
+    if (!lower.endsWith("ed")) return name
+    val stem = word.dropLast(2)
+    val lowerStem = lower.dropLast(2)
+    val present = when {
+      lowerStem.endsWith("i") && lowerStem.length >= 3 -> stem.dropLast(1) + "y"
+      lowerStem.endsWith("i") -> stem + "e"
+      lowerStem.length >= 2 && lowerStem[lowerStem.length - 1] == lowerStem[lowerStem.length - 2] &&
+        lowerStem.last().isConsonant() -> {
+        if (keepsDoubledConsonant(lowerStem)) stem else stem.dropLast(1)
       }
+      (lowerStem + "e") in silentEVerbs -> stem + "e"
+      else -> stem
     }
+    return prefix + present
+  }
 
-    val withoutD = name.dropLast(1)
-    if (withoutD.endsWith("e") && withoutD.length >= 4) {
-      val ending = withoutD.takeLast(3).lowercase()
-      val nonSilentEEndings = listOf(
-        "cke",
-        "ske",
-        "cte",
-        "ste",
-        "rte",
-        "nte",
-        "xte",
-        "fte",
-        "pte",
-        "rke",
-        "lke",
-        "nke",
-        "ade",
-        "rde",
-        "nde",
-      )
-
-      if (nonSilentEEndings.any { ending.endsWith(it) }) {
-        return withoutEd
-      }
-
-      val beforeE = withoutD[withoutD.length - 2]
-      val beforeBeforeE = withoutD[withoutD.length - 3]
-
-      if (beforeE.isConsonant()) {
-        if (beforeBeforeE.isVowel()) {
-          return withoutD
-        }
-        if (beforeBeforeE.isConsonant() && withoutD.length >= 5) {
-          val threeBack = withoutD[withoutD.length - 4]
-          if (threeBack.isVowel()) {
-            return withoutD
-          }
-        }
-      }
-    }
-
-    return withoutEd
+  private fun keepsDoubledConsonant(stem: String): Boolean {
+    val last = stem.last()
+    if (last == 's' || last == 'f' || last == 'z') return true
+    if (last == 'l') return stem !in singleLVerbs
+    if (last == 'd') return stem == "add" || stem == "odd"
+    return false
   }
 
   private fun Char.isConsonant(): Boolean {
     return this.lowercaseChar() !in "aeiou" && this.isLetter()
   }
 
-  private fun Char.isVowel(): Boolean {
-    return this.lowercaseChar() in "aeiou"
+  private companion object {
+    val irregularPastParticiples: Map<String, String> = mapOf(
+      "shown" to "show", "seen" to "see", "done" to "do", "hidden" to "hide", "given" to "give",
+      "taken" to "take", "gone" to "go", "begun" to "begin", "chosen" to "choose", "drawn" to "draw",
+      "thrown" to "throw", "written" to "write", "sent" to "send", "built" to "build",
+      "bought" to "buy", "brought" to "bring", "caught" to "catch", "found" to "find",
+      "held" to "hold", "kept" to "keep", "lost" to "lose", "made" to "make",
+      "met" to "meet", "paid" to "pay", "said" to "say",
+      "sold" to "sell", "spent" to "spend", "stuck" to "stick", "swung" to "swing", "told" to "tell",
+      "thought" to "think", "understood" to "understand", "woken" to "wake", "won" to "win",
+      "withdrawn" to "withdraw", "forgotten" to "forget", "frozen" to "freeze", "grown" to "grow",
+      "known" to "know", "flown" to "fly", "blown" to "blow", "broken" to "break", "fallen" to "fall",
+      "risen" to "rise", "shaken" to "shake", "spoken" to "speak", "stolen" to "steal",
+      "struck" to "strike", "sung" to "sing", "sunk" to "sink", "torn" to "tear", "worn" to "wear",
+      "woven" to "weave", "fled" to "flee", "lit" to "light", "slid" to "slide", "swept" to "sweep", "wept" to "weep",
+      "dealt" to "deal", "felt" to "feel", "meant" to "mean", "slept" to "sleep", "bent" to "bend",
+      "lent" to "lend", "spun" to "spin", "dug" to "dig", "rung" to "ring",
+      "shot" to "shoot", "got" to "get", "sat" to "sit", "stood" to "stand", "laid" to "lay",
+      "overridden" to "override", "undone" to "undo", "redone" to "redo",
+    )
+
+    val singleLVerbs: Set<String> = setOf(
+      "cancel", "control", "label", "model", "travel", "level", "signal", "total", "dial", "fuel",
+      "panel", "patrol", "propel", "expel", "compel", "rebel", "repel", "dispel", "equal", "channel",
+      "tunnel", "parallel", "initial", "marshal", "unlabel", "relabel", "remodel", "recancel",
+    )
+
+    val silentEVerbs: Set<String> = setOf(
+      "change", "close", "create", "update", "delete", "save", "remove", "move", "share", "receive",
+      "release", "resume", "pause", "complete", "navigate", "rotate", "activate", "deactivate",
+      "validate", "invalidate", "animate", "initialize", "finalize", "minimize", "maximize",
+      "customize", "optimize", "authorize", "recognize", "resize", "organize", "synchronize",
+      "serialize", "deserialize", "capture", "configure", "reconfigure", "measure", "expose",
+      "compose", "dispose", "use", "reuse", "browse", "parse", "purchase", "subscribe", "unsubscribe",
+      "decline", "define", "combine", "determine", "arrive", "invite", "mute", "unmute", "execute",
+      "compute", "locate", "allocate", "generate", "migrate", "integrate", "iterate", "evaluate",
+      "calculate", "populate", "simulate", "translate", "calibrate", "indicate", "duplicate",
+      "replicate", "initiate", "terminate", "delegate", "aggregate", "operate", "isolate", "emulate",
+      "restore", "store", "explore", "ignore", "score", "retire", "expire", "fire", "hire", "wire",
+      "require", "acquire", "scale", "rescale", "enable", "disable", "toggle", "handle", "settle",
+      "cycle", "recycle", "double", "bundle", "schedule", "reschedule", "style", "tile", "compile",
+      "file", "profile", "raise", "erase", "place", "replace", "trace", "face", "space", "notice",
+      "slice", "price", "invoice", "service", "bounce", "announce", "advance", "enhance", "balance",
+      "glance", "finance", "silence", "license", "sense", "reverse", "traverse", "force", "enforce",
+      "source", "merge", "purge", "charge", "recharge", "discharge", "enlarge", "judge", "nudge",
+      "dodge", "pledge", "bridge", "exchange", "arrange", "rearrange", "range", "engage", "disengage",
+      "stage", "page", "damage", "manage", "message", "package", "leverage", "image", "type",
+      "retype", "wipe", "swipe", "pipe", "escape", "shape", "reshape", "scrape", "tape", "hope",
+      "scope", "probe", "propose", "enclose", "disclose", "pose", "cause", "excuse", "fuse",
+      "confuse", "praise", "seize", "size", "downsize", "squeeze", "breathe", "live", "derive",
+      "revive", "survive", "achieve", "retrieve", "serve", "reserve", "preserve", "observe", "curve",
+      "carve", "solve", "resolve", "dissolve", "evolve", "involve", "revolve", "wave", "pave",
+      "shave", "love", "approve", "disapprove", "prove", "improve", "rate", "date", "gate", "skate",
+      "state", "restate", "relate", "inflate", "deflate", "collate", "modulate", "circulate",
+      "stimulate", "formulate", "instantiate", "paginate", "authenticate", "communicate",
+      "dedicate", "invoke", "revoke", "provoke", "evoke", "smoke", "stroke", "poke", "bake", "make",
+      "fake", "wake", "brake", "shake", "stake", "like", "dislike", "strike", "fade", "trade",
+      "grade", "upgrade", "downgrade", "degrade", "shade", "hide", "ride", "slide", "glide", "guide",
+      "divide", "decide", "provide", "override", "collide", "code", "encode", "decode", "explode",
+      "exclude", "include", "conclude", "cite", "excite", "ignite", "unite", "write", "rewrite",
+      "overwrite", "bite", "compete", "deplete", "vote", "note", "quote", "promote", "demote",
+      "route", "reroute", "dilute", "commute", "substitute", "attribute", "smile", "pile",
+      "assemble", "resemble", "scramble", "shuffle", "reshuffle", "sample", "resample", "couple",
+      "decouple", "triple", "title", "throttle", "battle", "inhale", "exhale", "console", "rule",
+      "overrule", "queue", "enqueue", "dequeue", "value", "argue", "rescue", "pursue", "issue",
+      "reissue", "continue", "discontinue", "glue", "line", "outline", "underline", "refine",
+      "redefine", "confine", "streamline", "tune", "prune", "shine", "fine", "mine", "tone", "phone",
+      "clone", "zone", "postpone", "cure", "secure", "ensure", "insure", "assure", "endure", "mature",
+      "pressure", "structure", "restructure", "picture", "gesture", "feature", "capture",
+      "recapture", "figure", "injure", "procure", "expose", "dose", "compose", "decompose", "chase",
+      "phrase", "rephrase", "rinse", "cleanse", "condense", "dispense", "immerse", "disperse",
+      "rehearse", "nurse", "reimburse", "endorse", "divorce", "outsource", "converge", "diverge",
+      "submerge", "emerge", "urge", "surge", "lounge", "plunge", "scrounge", "expunge", "gauge",
+      "salvage", "encourage", "discourage", "average", "manage", "mismanage", "garage", "massage",
+      "sabotage", "voyage", "forage", "engage", "assuage", "shelve", "delve", "halve", "starve",
+      "swerve", "deserve", "conserve", "unnerve",
+    )
   }
 }

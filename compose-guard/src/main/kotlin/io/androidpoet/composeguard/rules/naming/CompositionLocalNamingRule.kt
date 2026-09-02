@@ -38,7 +38,7 @@ public class CompositionLocalNamingRule : PropertyRule() {
   override fun doAnalyze(property: KtProperty, context: AnalysisContext): List<ComposeRuleViolation> {
     val name = property.name ?: return emptyList()
     if (!name.startsWith("Local")) {
-      val suggestedName = "Local$name"
+      val suggestedName = "Local" + name.replaceFirstChar { it.uppercase() }
       return listOf(
         createViolation(
           element = property.nameIdentifier ?: property,
@@ -54,7 +54,7 @@ public class CompositionLocalNamingRule : PropertyRule() {
           ✅ val LocalCurrentUser = compositionLocalOf { ... }
           """.trimIndent(),
           quickFixes = listOf(
-            AddLocalPrefixFix(suggestedName),
+            AddLocalPrefixFix(name),
             SuppressComposeRuleFix(id),
           ),
         ),

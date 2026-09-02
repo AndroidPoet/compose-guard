@@ -66,7 +66,7 @@ public class AddModifierParameterFix : LocalQuickFix, HighPriorityAction {
     }
 
     for ((index, param) in parameters.withIndex()) {
-      if (isFunctionTypeParam(param)) {
+      if (isFunctionTypeParam(param) && (param.hasDefaultValue() || isContentSlot(param))) {
         return index
       }
     }
@@ -78,6 +78,13 @@ public class AddModifierParameterFix : LocalQuickFix, HighPriorityAction {
   // is a list, not a content lambda, so its nested arrow must not push modifier in front of it.
   // NB: named `isFunctionTypeParam` (not `isLambdaParameter`) to avoid colliding with the Kotlin
   // PSI's own `KtParameter.isLambdaParameter()` extension, which would silently win resolution.
+  private fun isContentSlot(param: KtParameter): Boolean {
+    val name = param.name ?: return false
+    val typeText = param.typeReference?.text ?: return false
+    val isEventName = name.length > 2 && name.startsWith("on") && name[2].isUpperCase()
+    return !isEventName && typeText.contains("@Composable")
+  }
+
   private fun isFunctionTypeParam(param: KtParameter): Boolean {
     val typeText = param.typeReference?.text ?: return false
     return typeText.containsTopLevelArrow() || typeText.startsWith("@Composable")

@@ -18,6 +18,7 @@ package io.androidpoet.composeguard.inspection
 import com.intellij.codeInspection.InspectionSuppressor
 import com.intellij.codeInspection.SuppressQuickFix
 import com.intellij.psi.PsiElement
+import io.androidpoet.composeguard.rules.ComposeRuleRegistry
 import io.androidpoet.composeguard.settings.ComposeGuardSettingsState
 
 public class ComposeBuiltInInspectionSuppressor : InspectionSuppressor {
@@ -29,6 +30,11 @@ public class ComposeBuiltInInspectionSuppressor : InspectionSuppressor {
     "ComposableNaming" to listOf("ComposableNaming"),
 
     "LambdaParameterInRestartableEffect" to listOf("LambdaParameterInEffect"),
+    "UnrememberedMutableState" to listOf("RememberState"),
+    "AutoboxingStateCreation" to listOf("TypeSpecificState"),
+    "FrequentlyChangedStateReadInComposition" to listOf("DeferStateReads"),
+    "UnnecessaryComposedModifier" to listOf("AvoidComposed"),
+    "ComposableLambdaParameterPosition" to listOf("TrailingLambda"),
   )
 
   override fun isSuppressedFor(element: PsiElement, toolId: String): Boolean {
@@ -41,7 +47,8 @@ public class ComposeBuiltInInspectionSuppressor : InspectionSuppressor {
     }
 
     return ruleIds.any { ruleId ->
-      settings.isRuleEnabled(ruleId, defaultEnabled = true)
+      val rule = ComposeRuleRegistry.getRuleById(ruleId) ?: return@any false
+      settings.isRuleEnabled(ruleId, rule.enabledByDefault)
     }
   }
 

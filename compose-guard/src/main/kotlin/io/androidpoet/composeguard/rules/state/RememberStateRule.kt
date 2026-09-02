@@ -24,10 +24,10 @@ import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
 import org.jetbrains.kotlin.psi.KtCallExpression
-import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
+import org.jetbrains.kotlin.psi.KtPropertyDelegate
 
 public class RememberStateRule : ComposableFunctionRule() {
 
@@ -65,105 +65,65 @@ public class RememberStateRule : ComposableFunctionRule() {
     val violations = mutableListOf<ComposeRuleViolation>()
     val body = function.bodyExpression ?: function.bodyBlockExpression ?: return emptyList()
 
-    val properties = PsiTreeUtil.findChildrenOfType(body, KtProperty::class.java)
-
-    for (property in properties) {
-      val expression = property.initializer
-        ?: property.delegateExpression
-        ?: continue
-
-      // A function-valued property (e.g. `val factory = { mutableStateOf(0) }`) is not state. The
-      // builder inside runs when the lambda is invoked, not at composition, so wrapping it in
-      // remember is nonsensical and would be a false positive.
-      if (expression is KtLambdaExpression) {
-        continue
-      }
-
-      // Skip if the expression itself is already a remember call
-      // This prevents false positives when remember { mutableStateOf(...) } is used
-      if (isDirectRememberCall(expression)) {
-        continue
-      }
-
-      val callExpression = expression as? KtCallExpression
-        ?: PsiTreeUtil.findChildOfType(expression, KtCallExpression::class.java)
-        ?: continue
-
+    val calls = PsiTreeUtil.findChildrenOfType(body, KtCallExpression::class.java)
+    for (callExpression in calls) {
       val calleeName = callExpression.calleeExpression?.text ?: continue
+      if (calleeName !in stateBuilders) continue
+      if (isInsideRemember(callExpression)) continue
+      if (isInsideLambdaValue(callExpression)) continue
 
-      if (calleeName in stateBuilders) {
-        if (!isInsideRemember(callExpression)) {
-          val isDelegate = property.delegateExpression != null
-          val changeFrom = if (isDelegate) {
-            "var ${property.name} by $calleeName(...)"
-          } else {
-            "val ${property.name} = $calleeName(...)"
-          }
-          val changeTo = if (isDelegate) {
-            "var ${property.name} by remember { $calleeName(...) }"
-          } else {
-            "val ${property.name} = remember { $calleeName(...) }"
-          }
-
-          violations.add(
-            createViolation(
-              element = callExpression,
-              message = "'$calleeName' should be wrapped in remember {}",
-              tooltip = """
-                State created with $calleeName will be recreated on every recomposition
-                without remember {}, losing the previous value.
-
-                Change:
-                  $changeFrom
-
-                To:
-                  $changeTo
-              """.trimIndent(),
-              quickFixes = listOf(
-                WrapInRememberFix(),
-                SuppressComposeRuleFix(id),
-              ),
-            ),
-          )
-        }
+      val property = PsiTreeUtil.getParentOfType(callExpression, KtProperty::class.java, true, KtNamedFunction::class.java)
+        ?.takeIf { it.initializer != null || it.delegateExpression != null }
+      val isDelegate = property?.delegateExpression != null
+      val changeFrom = when {
+        property == null -> "$calleeName(...)"
+        isDelegate -> "var ${property.name} by $calleeName(...)"
+        else -> "val ${property.name} = $calleeName(...)"
       }
+      val changeTo = when {
+        property == null -> "remember { $calleeName(...) }"
+        isDelegate -> "var ${property.name} by remember { $calleeName(...) }"
+        else -> "val ${property.name} = remember { $calleeName(...) }"
+      }
+      violations.add(
+        createViolation(
+          element = callExpression,
+          message = "'$calleeName' should be wrapped in remember {}",
+          tooltip = """
+            State created with $calleeName will be recreated on every recomposition
+            without remember {}, losing the previous value.
+
+            Change:
+              $changeFrom
+            To:
+              $changeTo
+          """.trimIndent(),
+          quickFixes = listOf(
+            WrapInRememberFix(),
+            SuppressComposeRuleFix(id),
+          ),
+        ),
+      )
     }
 
     return violations
   }
 
-  private val rememberFunctionNames = setOf(
-    "remember",
-    "rememberSaveable",
-    "rememberCoroutineScope",
-    "rememberUpdatedState",
-  )
-
   private fun isInsideRemember(element: KtCallExpression): Boolean {
     var parent = element.parent
-    while (parent != null) {
-      if (parent is KtCallExpression) {
-        val calleeName = parent.calleeExpression?.text
-        if (calleeName != null && rememberFunctionNames.contains(calleeName)) {
-          return true
-        }
-      }
-      // Stop searching at function boundaries to avoid false positives
-      if (parent is KtNamedFunction) {
-        break
+    while (parent != null && parent !is KtNamedFunction) {
+      if (parent is KtCallExpression && parent.calleeExpression?.text?.startsWith("remember") == true) {
+        return true
       }
       parent = parent.parent
     }
     return false
   }
 
-  /**
-   * Additional check: verify the property's direct expression isn't already a remember call.
-   * This handles cases where the PSI tree might not be fully updated yet.
-   */
-  private fun isDirectRememberCall(expression: KtExpression): Boolean {
-    val callExpression = expression as? KtCallExpression ?: return false
-    val calleeName = callExpression.calleeExpression?.text ?: return false
-    return rememberFunctionNames.contains(calleeName)
+  private fun isInsideLambdaValue(element: KtCallExpression): Boolean {
+    val lambda = PsiTreeUtil.getParentOfType(element, KtLambdaExpression::class.java, true, KtNamedFunction::class.java)
+      ?: return false
+    val owner = lambda.parent
+    return owner is KtProperty || owner is KtPropertyDelegate
   }
 }

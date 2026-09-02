@@ -155,6 +155,7 @@ class DeadRuleSweepTest : BasePlatformTestCase() {
       for (fn in fns) count += rule.analyzeFunction(fn, ctx).size
       for (p in props) count += rule.analyzeProperty(p, ctx).size
       for (c in classes) count += rule.analyzeClass(c, ctx).size
+      count += rule.analyzeElement(file, ctx).size
       for (e in elements) count += rule.analyzeElement(e, ctx).size
       if (count == 0) zeros.add(rule.id)
       report.append(String.format("%-28s %s%n", rule.id, if (count == 0) "*** ZERO ***" else count.toString()))

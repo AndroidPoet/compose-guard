@@ -22,6 +22,7 @@ import io.androidpoet.composeguard.rules.ComposableFunctionRule
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
+import io.androidpoet.composeguard.rules.isContentEmittingStatement
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
@@ -60,6 +61,7 @@ public class ViewModelForwardingRule : ComposableFunctionRule() {
         // (e.g. LaunchedEffect, remember, a lowercase function) is not forwarding.
         val calleeName = call.calleeExpression?.text ?: continue
         if (calleeName.firstOrNull()?.isUpperCase() != true) continue
+        if (!call.isContentEmittingStatement()) continue
 
         val args = call.valueArguments
         for (arg in args) {

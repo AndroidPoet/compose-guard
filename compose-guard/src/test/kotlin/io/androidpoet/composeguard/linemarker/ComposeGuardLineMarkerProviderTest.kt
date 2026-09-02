@@ -15,6 +15,7 @@
  */
 package io.androidpoet.composeguard.linemarker
 
+import com.intellij.codeInsight.daemon.LineMarkerInfo
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -30,7 +31,7 @@ class ComposeGuardLineMarkerProviderTest : BasePlatformTestCase() {
     val nameId = nameIdentifier(
       "@Composable\nfun UserCard(name: String) { Column { Text(name) } }",
     )
-    assertNotNull(provider.getLineMarkerInfo(nameId))
+    assertEquals(1, markersFor(nameId).size)
   }
 
   fun test_suppressedViolation_hasNoGutterMarker() {
@@ -39,7 +40,13 @@ class ComposeGuardLineMarkerProviderTest : BasePlatformTestCase() {
     val nameId = nameIdentifier(
       "@Composable @Suppress(\"ModifierRequired\")\nfun UserCard(name: String) { Column { Text(name) } }",
     )
-    assertNull(provider.getLineMarkerInfo(nameId))
+    assertEmpty(markersFor(nameId))
+  }
+
+  private fun markersFor(element: PsiElement): List<LineMarkerInfo<*>> {
+    val result = mutableListOf<LineMarkerInfo<*>>()
+    provider.collectSlowLineMarkers(mutableListOf(element), result)
+    return result
   }
 
   private fun nameIdentifier(code: String): PsiElement {

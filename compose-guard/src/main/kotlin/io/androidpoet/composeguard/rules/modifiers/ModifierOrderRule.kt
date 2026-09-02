@@ -40,6 +40,13 @@ public class ModifierOrderRule : ComposableFunctionRule() {
     "selectable",
     "toggleable",
     "combinedClickable",
+    "triStateToggleable",
+  )
+
+  private val shapeModifiers = setOf(
+    "clip",
+    "background",
+    "border",
   )
 
   // Only modifiers that genuinely shrink the tappable area belong here.
@@ -68,6 +75,7 @@ public class ModifierOrderRule : ComposableFunctionRule() {
       if (modifierCalls.isEmpty()) continue
 
       checkPaddingBeforeClickable(modifierCalls, dotExpr, violations)
+      checkClickableBeforeShape(modifierCalls, violations)
     }
 
     return violations
@@ -150,6 +158,48 @@ public class ModifierOrderRule : ComposableFunctionRule() {
           ),
         ),
       )
+    }
+  }
+
+  private fun checkClickableBeforeShape(
+    calls: List<ModifierCall>,
+    violations: MutableList<ComposeRuleViolation>,
+  ) {
+    val interactionIndex = calls.indexOfFirst { it.name in interactionModifiers }
+    if (interactionIndex < 0) return
+    val interaction = calls[interactionIndex]
+    val laterShape = calls.drop(interactionIndex + 1).firstOrNull { it.appliesShape() } ?: return
+    violations.add(
+      createViolation(
+        element = interaction.element,
+        message = "'${interaction.name}' before '${laterShape.name}' lets the ripple escape the shape",
+        tooltip = """
+          Modifier order matters! When '${interaction.name}' comes before '${laterShape.name}':
+          - The indication (ripple) is drawn on the unclipped rectangle
+          - The visual feedback does not match the component's shape
+
+          Recommended order:
+          1. clip / background(shape) / border(shape)
+          2. clickable/selectable (interaction handlers)
+
+          Example fix:
+          ❌ modifier.clickable { }.clip(shape).background(color, shape)
+          ✅ modifier.clip(shape).background(color, shape).clickable { }
+        """.trimIndent(),
+        quickFixes = listOf(
+          ReorderModifiersFix(laterShape.name, interaction.name, moveInteractionAfter = true),
+          SuppressComposeRuleFix(id),
+        ),
+      ),
+    )
+  }
+
+  private fun ModifierCall.appliesShape(): Boolean {
+    if (name !in shapeModifiers) return false
+    if (name == "clip") return true
+    return element.valueArguments.any { argument ->
+      argument.getArgumentName()?.asName?.asString() == "shape" ||
+        (argument.getArgumentName() == null && argument.getArgumentExpression()?.text?.contains("Shape") == true)
     }
   }
 

@@ -83,7 +83,7 @@ public class ParameterOrderingRule : ComposableFunctionRule() {
       val isContentLambda = isContentLambda(param)
 
       if (isContentLambda) continue
-
+      if (param == params.last() && !hasDefault && isLambdaType(param)) continue
       if (!hasDefault && foundOptional) {
         hasViolation = true
         violations.add(
@@ -171,6 +171,7 @@ public class ParameterOrderingRule : ComposableFunctionRule() {
     params: List<KtParameter>,
     violations: MutableList<ComposeRuleViolation>,
   ) {
+    if (params.count { isContentLambda(it) } != 1) return
     for ((index, param) in params.withIndex()) {
       if (!isContentLambda(param)) continue
 
@@ -269,6 +270,10 @@ public class ParameterOrderingRule : ComposableFunctionRule() {
     // The arrow must be at the top level: `List<@Composable () -> Unit>` is a collection OF content
     // lambdas, not itself a content slot, so it must not be forced to trail other parameters.
     return typeText.contains("@Composable") && typeText.containsTopLevelArrow()
+  }
+
+  private fun isLambdaType(param: KtParameter): Boolean {
+    return param.typeReference?.text?.containsTopLevelArrow() == true
   }
 
   private fun isModifierParam(param: KtParameter): Boolean {

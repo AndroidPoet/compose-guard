@@ -55,6 +55,8 @@ public class ModifierRequiredRule : ComposableFunctionRule() {
     // break the override, so the suggested fix is not actionable. ModifierNaming skips overrides
     // for the same reason.
     if (function.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return false
+    if (function.hasModifier(KtTokens.ACTUAL_KEYWORD)) return false
+    if (function.isLocal) return false
 
     if (!function.isPublic()) return false
 

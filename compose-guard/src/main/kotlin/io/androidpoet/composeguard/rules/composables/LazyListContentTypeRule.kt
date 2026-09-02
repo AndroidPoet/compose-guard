@@ -174,14 +174,20 @@ public class LazyListContentTypeRule : ComposableFunctionRule() {
   }
 
   private fun hasContentTypeParameter(callExpression: KtCallExpression): Boolean {
-    return callExpression.valueArguments.any { arg ->
-      arg.getArgumentName()?.asName?.asString() == "contentType"
+    val arguments = callExpression.valueArgumentList?.arguments ?: return false
+    if (arguments.any { it.getArgumentName()?.asName?.asString() == "contentType" }) return true
+    val positionalIndex = when (callExpression.calleeExpression?.text) {
+      "items", "itemsIndexed" -> 2
+      "item", "stickyHeader" -> 1
+      else -> return false
     }
+    val positional = arguments.getOrNull(positionalIndex) ?: return false
+    return positional.getArgumentName() == null
   }
 
   private fun hasMultipleItemTypes(itemCalls: List<KtCallExpression>): Boolean {
     val itemCount = itemCalls.count { it.calleeExpression?.text == "item" }
-    val itemsCount = itemCalls.count { it.calleeExpression?.text == "items" }
+    val itemsCount = itemCalls.count { it.calleeExpression?.text == "items" || it.calleeExpression?.text == "itemsIndexed" }
     val stickyHeaderCount = itemCalls.count { it.calleeExpression?.text == "stickyHeader" }
 
     return (itemCount > 0 && itemsCount > 0) ||

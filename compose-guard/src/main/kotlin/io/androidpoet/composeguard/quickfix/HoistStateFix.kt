@@ -20,6 +20,12 @@ import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.util.PsiTreeUtil
+import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.psi.KtBinaryExpression
+import org.jetbrains.kotlin.psi.KtBlockExpression
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
+import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtFunctionLiteral
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
@@ -96,7 +102,7 @@ public class HoistStateFix(
   }
 
   private fun inferStateType(property: KtProperty): String {
-    val initializer = property.initializer?.text ?: return stateType
+    val initializer = (property.initializer ?: property.delegateExpression)?.text ?: return stateType
 
     return when {
       initializer.contains("mutableIntStateOf") -> "Int"
@@ -126,14 +132,35 @@ public class HoistStateFix(
     callbackParamName: String,
   ) {
     val body = function.bodyBlockExpression ?: return
-    val bodyText = body.text
+    val valueAccess = Regex("(?<![A-Za-z0-9_.])" + Regex.escape(stateName) + "\\.value(?![A-Za-z0-9_])")
 
-    val simpleAssignmentPattern = Regex("""\{\s*$stateName\s*=\s*it\s*\}""")
-    if (simpleAssignmentPattern.containsMatchIn(bodyText)) {
-      val newBodyText = simpleAssignmentPattern.replace(bodyText, callbackParamName)
-      val newBody = factory.createBlock(newBodyText.removeSurrounding("{", "}").trim())
-      body.replace(newBody)
+    val assignments = PsiTreeUtil.findChildrenOfType(body, KtBinaryExpression::class.java)
+      .filter { it.operationToken == KtTokens.EQ && it.left?.isStateTarget(stateName) == true }
+    for (assignment in assignments) {
+      if (!assignment.isValid) continue
+      val rightText = assignment.right?.text?.replace(valueAccess, stateName) ?: continue
+      val lambda = (assignment.parent as? KtBlockExpression)?.parent as? KtFunctionLiteral
+      val isSoleItStatement = lambda != null &&
+        lambda.valueParameters.isEmpty() &&
+        lambda.bodyExpression?.statements?.size == 1 &&
+        rightText == "it"
+      if (isSoleItStatement) {
+        lambda.parent.replace(factory.createExpression(callbackParamName))
+      } else {
+        assignment.replace(factory.createExpression("$callbackParamName($rightText)"))
+      }
     }
+
+    val reads = PsiTreeUtil.findChildrenOfType(body, KtDotQualifiedExpression::class.java)
+      .filter { it.receiverExpression.text == stateName && it.selectorExpression?.text == "value" }
+    for (read in reads) {
+      if (read.isValid) read.replace(factory.createExpression(stateName))
+    }
+  }
+
+  private fun KtExpression.isStateTarget(stateName: String): Boolean {
+    return text == stateName ||
+      (this is KtDotQualifiedExpression && receiverExpression.text == stateName && selectorExpression?.text == "value")
   }
 
   private fun String.capitalize(): String = replaceFirstChar { it.uppercase() }

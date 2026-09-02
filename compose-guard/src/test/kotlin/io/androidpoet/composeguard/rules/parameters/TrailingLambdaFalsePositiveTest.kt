@@ -37,7 +37,7 @@ class TrailingLambdaFalsePositiveTest : BasePlatformTestCase() {
           detail: @Composable () -> Unit,
         ) {}
       """.trimIndent(),
-    )
+    ).first()
     assertEmpty(rule.analyzeFunction(fn, AnalysisContext(fn.containingKtFile)))
   }
 
@@ -53,7 +53,7 @@ class TrailingLambdaFalsePositiveTest : BasePlatformTestCase() {
           onPageSelected: (Int) -> Unit,
         ) {}
       """.trimIndent(),
-    )
+    ).first()
     assertEmpty(rule.analyzeFunction(fn, AnalysisContext(fn.containingKtFile)))
   }
 
@@ -67,7 +67,7 @@ class TrailingLambdaFalsePositiveTest : BasePlatformTestCase() {
           elevation: Int,
         ) {}
       """.trimIndent(),
-    )
+    ).first()
     assertEquals(1, rule.analyzeFunction(fn, AnalysisContext(fn.containingKtFile)).size)
   }
 
@@ -85,8 +85,67 @@ class TrailingLambdaFalsePositiveTest : BasePlatformTestCase() {
     assertEmpty(rule.analyzeFunction(fn, AnalysisContext(fn.containingKtFile)))
   }
 
-  private fun configure(code: String): KtNamedFunction {
+  fun test_trailingEventLambdaOnContentEmitterWithModifier_shouldViolate() {
+    val fn = configure(
+      """
+        annotation class Composable
+        class Modifier { companion object : Modifier() }
+        @Composable fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {}
+        @Composable fun Text(text: String) {}
+        @Composable
+        fun MyButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+          Button(onClick = onClick, modifier = modifier) { Text("x") }
+        }
+      """.trimIndent(),
+    ).last()
+    val violations = rule.analyzeFunction(fn, AnalysisContext(fn.containingKtFile))
+    assertEquals(1, violations.size)
+    assertEquals("onClick", violations.single().element.text)
+  }
+
+  fun test_trailingEventLambdaWithDefaultValue_shouldNotViolate() {
+    val fn = configure(
+      """
+        annotation class Composable
+        class Modifier { companion object : Modifier() }
+        @Composable fun Text(text: String) {}
+        @Composable
+        fun Chip(modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
+          Text("x")
+        }
+      """.trimIndent(),
+    ).last()
+    assertEmpty(rule.analyzeFunction(fn, AnalysisContext(fn.containingKtFile)))
+  }
+
+  fun test_trailingEventLambdaWithoutModifier_shouldNotViolate() {
+    val fn = configure(
+      """
+        annotation class Composable
+        @Composable fun Text(text: String) {}
+        @Composable
+        fun Row(onClick: () -> Unit) {
+          Text("x")
+        }
+      """.trimIndent(),
+    ).last()
+    assertEmpty(rule.analyzeFunction(fn, AnalysisContext(fn.containingKtFile)))
+  }
+
+  fun test_trailingNonLambdaOnParam_shouldNotViolate() {
+    val fn = configure(
+      """
+        annotation class Composable
+        @Composable
+        fun Tinted(content: @Composable () -> Unit, onColor: Int) {}
+      """.trimIndent(),
+    ).last()
+    val violations = rule.analyzeFunction(fn, AnalysisContext(fn.containingKtFile))
+    assertEmpty(violations.filter { it.message.contains("Event handler") })
+  }
+
+  private fun configure(code: String): List<KtNamedFunction> {
     val file = myFixture.configureByText("Sample.kt", code) as KtFile
-    return PsiTreeUtil.findChildrenOfType(file, KtNamedFunction::class.java).first()
+    return PsiTreeUtil.findChildrenOfType(file, KtNamedFunction::class.java).toList()
   }
 }
