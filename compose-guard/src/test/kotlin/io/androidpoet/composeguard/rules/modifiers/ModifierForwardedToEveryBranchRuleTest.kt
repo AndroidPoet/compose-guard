@@ -62,6 +62,16 @@ class ModifierForwardedToEveryBranchRuleTest : RuleTestCase() {
     assertTrue(text, text.contains("LoadingContent(modifier=modifier)"))
   }
 
+  fun test_fixReplacesAFreshModifierChain() {
+    val violation = violations(
+      "if (loading) { LoadingContent(Modifier.padding(4)) } else { LoadedContent(modifier) }",
+    ).single()
+
+    val text = applyFirstFix(violation)
+
+    assertTrue(text, text.contains("LoadingContent(modifier.padding(4))"))
+  }
+
   fun test_everyBranchForwards_isNotReported() {
     assertEmpty(violations("if (loading) { LoadingContent(modifier) } else { LoadedContent(modifier) }"))
   }

@@ -218,16 +218,24 @@ internal fun KtLambdaExpression.isComposableLambda(): Boolean {
 /**
  * Every element this one evaluates as part of its own execution: nested functions, classes and
  * accessors are skipped, and a lambda is entered only when [enterLambda] says it runs in place.
+ *
+ * Built eagerly rather than with `sequence { }`: the plugin runs on the IDE's own Kotlin runtime, and
+ * the coroutine support classes a newer compiler emits for suspending builders are not in older IDEs.
  */
 internal fun PsiElement.eagerDescendants(
   enterLambda: (KtLambdaExpression) -> Boolean = { it.isEagerScopeLambda() },
-): Sequence<PsiElement> = sequence {
-  for (child in children) {
-    if (child is KtNamedFunction || child is KtPropertyAccessor || child is KtClassOrObject) continue
-    if (child is KtLambdaExpression && !enterLambda(child)) continue
-    yield(child)
-    yieldAll(child.eagerDescendants(enterLambda))
+): List<PsiElement> {
+  val descendants = mutableListOf<PsiElement>()
+  fun visit(element: PsiElement) {
+    for (child in element.children) {
+      if (child is KtNamedFunction || child is KtPropertyAccessor || child is KtClassOrObject) continue
+      if (child is KtLambdaExpression && !enterLambda(child)) continue
+      descendants.add(child)
+      visit(child)
+    }
   }
+  visit(this)
+  return descendants
 }
 
 private val stateFactoryCallee = Regex("mutable(Int|Long|Float|Double)?StateOf|rememberUpdatedState|derivedStateOf|computedStateOf")

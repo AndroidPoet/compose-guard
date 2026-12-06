@@ -19,16 +19,22 @@ import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.util.PsiTreeUtil
-import io.androidpoet.composeguard.rules.getModifierParameter
-import io.androidpoet.composeguard.rules.parameterFor
-import io.androidpoet.composeguard.rules.resolveTarget
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.psi.KtCallExpression
-import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtPsiFactory
 
-/** Passes the enclosing composable's modifier parameter to the reported call. */
-public class PassModifierFix(private val modifierName: String) : LocalQuickFix {
+/**
+ * Passes the enclosing composable's modifier parameter to the reported call. Everything it needs is
+ * worked out when the problem is found, because references must not be resolved while writing.
+ *
+ * @param parameterName the callee's modifier parameter.
+ * @param argumentIndex the argument already bound to that parameter (a fresh `Modifier…`), if any.
+ */
+public class PassModifierFix(
+  private val modifierName: String,
+  private val parameterName: String,
+  private val argumentIndex: Int?,
+) : LocalQuickFix {
 
   override fun getFamilyName(): String = "Pass modifier"
 
@@ -36,16 +42,11 @@ public class PassModifierFix(private val modifierName: String) : LocalQuickFix {
 
   override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
     val call = PsiTreeUtil.getParentOfType(descriptor.psiElement, KtCallExpression::class.java, false) ?: return
-    val target = call.resolveTarget() as? KtNamedFunction ?: return
-    val targetModifier = target.getModifierParameter() ?: return
-    val parameterName = targetModifier.name ?: return
     val factory = KtPsiFactory(project)
 
-    val existing = call.valueArguments.firstOrNull { call.parameterFor(it, target) == targetModifier }
-    if (existing != null) {
-      val current = existing.getArgumentExpression() ?: return
-      val chained = current.text.removePrefix("Modifier")
-      current.replace(factory.createExpression(modifierName + chained))
+    if (argumentIndex != null) {
+      val current = call.valueArguments.getOrNull(argumentIndex)?.getArgumentExpression() ?: return
+      current.replace(factory.createExpression(modifierName + current.text.removePrefix("Modifier")))
       return
     }
     val argument = factory.createArgument(factory.createExpression(modifierName), Name.identifier(parameterName))

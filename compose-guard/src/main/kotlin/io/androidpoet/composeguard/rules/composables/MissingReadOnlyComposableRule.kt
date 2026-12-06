@@ -114,7 +114,7 @@ public class MissingReadOnlyComposableRule : ComposableFunctionRule() {
       else -> use.verdict()
     }
     is KtSimpleNameExpression -> when {
-      isCallee() || this is org.jetbrains.kotlin.psi.KtOperationReferenceExpression -> Verdict.NEUTRAL
+      !isValueRead() -> Verdict.NEUTRAL
       else -> when (val use = compositionUse()) {
         CompositionUse.NONE -> if (readsPropertyWithOwnAccessor()) Verdict.BLOCKS else Verdict.NEUTRAL
         else -> use.verdict()

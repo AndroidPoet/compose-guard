@@ -60,7 +60,7 @@ public class InvalidReadOnlyComposableRule : ComposableFunctionRule() {
     val offender = (sequenceOf<PsiElement>(body) + body.eagerDescendants()).firstOrNull { element ->
       when (element) {
         is KtCallExpression -> element.compositionUse() == CompositionUse.FULL
-        is KtSimpleNameExpression -> !element.isCallee() && element.compositionUse() == CompositionUse.FULL
+        is KtSimpleNameExpression -> element.isValueRead() && element.compositionUse() == CompositionUse.FULL
         else -> false
       }
     } ?: return emptyList()

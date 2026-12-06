@@ -62,23 +62,27 @@ public class ModifierForwardedToEveryBranchRule : ComposableFunctionRule() {
     val root = function.bodyExpression?.singleStatement() ?: return emptyList()
     if (root !is KtIfExpression && root !is KtWhenExpression) return emptyList()
 
-    val forwarding = root.branchCalls().mapNotNull { call ->
-      call.forwards(modifierName, context)?.let { call to it }
-    }
-    if (forwarding.none { it.second }) return emptyList()
+    val branches = root.branchCalls().mapNotNull { it.modifierForwarding(modifierName, context) }
+    if (branches.none { it.forwards }) return emptyList()
 
-    return forwarding.filterNot { it.second }.map { (call, _) ->
+    return branches.filterNot { it.forwards }.map { branch ->
       createViolation(
-        element = call.calleeExpression ?: call,
+        element = branch.call.calleeExpression ?: branch.call,
         message = "Another branch forwards '$modifierName', but this one does not",
         tooltip = """
           Callers expect the modifier to apply whichever branch is shown. Pass it to every
           branch whose composable accepts a modifier.
         """.trimIndent(),
-        quickFixes = listOf(PassModifierFix(modifierName), SuppressComposeRuleFix(id)),
+        quickFixes = listOf(
+          PassModifierFix(modifierName, branch.parameterName, branch.argumentIndex),
+          SuppressComposeRuleFix(id),
+        ),
       )
     }
   }
+
+  /** A branch call whose composable accepts a modifier, and what it currently does with ours. */
+  private class Branch(val call: KtCallExpression, val forwards: Boolean, val parameterName: String, val argumentIndex: Int?)
 
   private fun KtExpression.singleStatement(): KtExpression? = when (this) {
     is KtBlockExpression -> statements.singleOrNull()?.singleStatement()
@@ -95,16 +99,17 @@ public class ModifierForwardedToEveryBranchRule : ComposableFunctionRule() {
     else -> emptyList()
   }
 
-  /** True when the call forwards the modifier, false when it could but does not, null when unknown. */
-  private fun KtCallExpression.forwards(modifierName: String, context: AnalysisContext): Boolean? {
+  /** Null when the call cannot take the modifier, or when what it passes cannot be judged. */
+  private fun KtCallExpression.modifierForwarding(modifierName: String, context: AnalysisContext): Branch? {
     val target = resolveTarget() as? KtNamedFunction ?: return null
     if (!target.isComposable()) return null
-    val targetModifier = target.getModifierParameter(context.config) ?: return null
-    val argument = valueArguments.firstOrNull { parameterFor(it, target) == targetModifier } ?: return false
-    val text = argument.getArgumentExpression()?.text ?: return null
+    val parameterName = target.getModifierParameter(context.config)?.name ?: return null
+    val argumentIndex = valueArguments.indexOfFirst { parameterFor(it, target)?.name == parameterName }
+    if (argumentIndex < 0) return Branch(this, forwards = false, parameterName, argumentIndex = null)
+    val text = valueArguments[argumentIndex].getArgumentExpression()?.text ?: return null
     return when {
-      text == modifierName || text.startsWith("$modifierName.") -> true
-      text == "Modifier" || text.startsWith("Modifier.") -> false
+      text == modifierName || text.startsWith("$modifierName.") -> Branch(this, true, parameterName, argumentIndex)
+      text == "Modifier" || text.startsWith("Modifier.") -> Branch(this, false, parameterName, argumentIndex)
       else -> null
     }
   }

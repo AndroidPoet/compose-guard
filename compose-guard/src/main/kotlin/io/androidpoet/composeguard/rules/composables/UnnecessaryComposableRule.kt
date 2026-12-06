@@ -109,7 +109,7 @@ public class UnnecessaryComposableRule : ComposableFunctionRule() {
       when (element) {
         is KtCallExpression ->
           element.calleeExpression?.text == "TODO" || element.compositionUse() != CompositionUse.NONE
-        is KtSimpleNameExpression -> !element.isCallee() && element.mayReadComposition()
+        is KtSimpleNameExpression -> element.isValueRead() && element.mayReadComposition()
         else -> false
       }
     }
