@@ -43,6 +43,11 @@ public class ComposeGuardSettingsState : PersistentStateComponent<ComposeGuardSe
 
   public var ruleEnabledStates: MutableMap<String, Boolean> = mutableMapOf()
 
+  /** Epoch day the plugin first ran, and whether the one-time rating prompt was already shown. */
+  public var firstSeenEpochDay: Long = 0
+
+  public var ratingPromptHandled: Boolean = false
+
   @Transient
   public val modificationTracker: SimpleModificationTracker = SimpleModificationTracker()
 

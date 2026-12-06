@@ -538,6 +538,9 @@
                 language="kotlin"
                 implementationClass="io.androidpoet.composeguard.inlay.ComposeGuardInlayHintsProvider"/>
 
+        <!-- One-time, dismissible request for a Marketplace rating -->
+        <postStartupActivity implementation="io.androidpoet.composeguard.feedback.RatingPromptActivity"/>
+
         <!-- Notification group -->
         <notificationGroup
                 id="ComposeGuard"
