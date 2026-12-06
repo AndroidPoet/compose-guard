@@ -2,6 +2,21 @@
 
 All notable changes to the IntelliJ IDEA plugin will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Twelve rules from Compose Rules 0.6.10**: `StateParameter`, `VarsWithoutStateBacking`, `StaleRememberUpdatedState`, `ComputedStateNeverEqualPolicy`, `ComputedStateWrite`, `ModifierForwardedToEveryBranch`, `ConditionHoist`, `InvalidReadOnlyComposable`, `MissingReadOnlyComposable`, `UnnecessaryComposable`, and the opt-in `MissingNonRestartableComposable` and `UnnecessaryLaunchedEffect` (the latter only reports when the keyed `SideEffect` of Compose Runtime 1.12+ is on the classpath).
+- **One inspection per rule** - every rule has its own entry under **Settings | Editor | Inspections | ComposeGuard**, so its severity and scope can be changed and shared through inspection profiles. ComposeGuard's own settings and `.editorconfig` still decide which rules are active.
+- A one-time notification asking for a Marketplace rating, shown once the plugin has been installed for two weeks. It never appears again after it has been shown.
+- Quick fixes: remove `neverEqualPolicy()`, pass the modifier to a branch, add `@ReadOnlyComposable` / `@NonRestartableComposable`, remove an unneeded `@Composable` or `@ReadOnlyComposable`.
+
+### Changed
+- **Import-aware symbol matching** - `@Composable`, `Modifier`, `State` and `MutableState` are matched through the file's imports. An import alias (`import androidx.compose.runtime.Composable as Ui`) is followed, and a same-named class imported from another package (your own `State` or `Modifier`) is no longer treated as Compose's.
+- The single `ComposeGuard` inspection is gone. A profile that disabled it, or limited it to a scope, needs the same change applied to the per-rule entries.
+
+### Removed
+- The built plugin archive `compose-guard.zip` is no longer tracked in the repository.
+
 ## [1.3.0] - 2026-09-02
 
 ### Added

@@ -64,7 +64,7 @@ intellijPlatform {
             <br/><br/>
             <b>Features:</b>
             <ul>
-                <li>39 Compose Rules: Naming, modifiers, state, parameters, composables, and stricter checks</li>
+                <li>51 Compose Rules: Naming, modifiers, state, parameters, composables, and stricter checks</li>
                 <li>Real-time Highlighting: See violations as you type</li>
                 <li>Gutter Icons: Visual indicators for composable rule status</li>
                 <li>Inline Hints: Parameter-level rule violation hints</li>

@@ -56,6 +56,9 @@ app/.idea/
 # Google Services (e.g. APIs or Firebase)
 google-services.json
 
+# Built plugin archives
+/*.zip
+
 # Docs
 CLAUDE.md
 docs/api

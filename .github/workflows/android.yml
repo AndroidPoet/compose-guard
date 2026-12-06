@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ master ]
   pull_request:
     branches: [ '*' ]
 
@@ -60,5 +60,27 @@ jobs:
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
-      - name: Validate plugin project configuration
+      - name: Test and validate plugin project configuration
         run: ./gradlew --stacktrace compose-guard:check
+
+      - name: Run IntelliJ Plugin Verifier
+        run: ./gradlew --stacktrace compose-guard:verifyPlugin
+
+      - name: Upload plugin verifier report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-verifier-report
+          path: compose-guard/build/reports/pluginVerifier/
+
+  cli:
+    name: CLI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5.0.0
+      - name: Test
+        run: cargo test --locked

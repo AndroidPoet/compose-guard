@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <b>Catch Jetpack Compose mistakes as you type</b> — 39 best-practice rules from the
+  <b>Catch Jetpack Compose mistakes as you type</b> — 51 best-practice rules from the
   <a href="https://mrmans0n.github.io/compose-rules/">Compose Rules</a> guidelines, surfaced live in
   Android Studio &amp; IntelliJ IDEA with inline highlights, gutter icons, and one-click fixes.
 </p>
@@ -64,7 +64,7 @@ while the code is still fresh instead of discovering them in a build log or a co
 - **Hover tooltips** — every violation explains the problem, the reasoning, and the fix.
 - **Quick fixes** — rename, add a `modifier` parameter, wrap in `remember`, switch to a type-specific
   state, make a preview private, swap to an immutable collection, and more.
-- **39 rules across 6 categories** — see the full [Rule Reference](#rule-reference).
+- **51 rules across 6 categories** — see the full [Rule Reference](#rule-reference).
 
 ## Installation
 
@@ -158,7 +158,7 @@ use [Configuration](#configuration).
 
 ## Rule Reference
 
-ComposeGuard ships **39 rules** based on the [Compose Rules](https://mrmans0n.github.io/compose-rules/)
+ComposeGuard ships **51 rules** based on the [Compose Rules](https://mrmans0n.github.io/compose-rules/)
 guidelines. Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · 🔵 Info.
 
 ### Naming
@@ -183,6 +183,7 @@ guidelines. Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · �
 | `ModifierReuse` | The same modifier isn't applied to multiple live nodes | 🟠 |
 | `ModifierOrder` | Modifier chain order is intentional (e.g. `padding` before `clickable`) | 🟠 |
 | `AvoidComposed` | Prefer `Modifier.Node` over the deprecated `composed { }` factory | 🟠 |
+| `ModifierForwardedToEveryBranch` | When one branch of a root `if`/`when` forwards the modifier, every branch does | 🟠 |
 
 ### State
 
@@ -195,6 +196,11 @@ guidelines. Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · �
 | `DeferStateReads` | Fast-changing state reads are deferred to lambda modifiers | 🟠 |
 | `HoistState` | State is hoisted to the appropriate level | 🔵 |
 | `MutableStateParameter` | Pass `value` + callback instead of a `MutableState` parameter | 🟠 |
+| `StateParameter` | Pass the value instead of a `State<T>` parameter | 🟠 |
+| `VarsWithoutStateBacking` | Local `var`s in a composable are backed by snapshot state | 🟠 |
+| `StaleRememberUpdatedState` | A `rememberUpdatedState` value isn't read eagerly inside `remember { }` | 🟠 |
+| `ComputedStateNeverEqualPolicy` | `computedStateOf` isn't given `neverEqualPolicy()` | 🟠 |
+| `ComputedStateWrite` | The `computedStateOf` calculation doesn't write to state | 🟠 |
 
 ### Parameters
 
@@ -221,6 +227,12 @@ guidelines. Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · �
 | `LazyListMissingKey` | Lazy list items provide a stable `key` | 🔵 |
 | `ComposableNestingDepth` | Composables are not nested deeper than the configured limit (opt-in) | ⚪ |
 | `LazyListContentType` | Heterogeneous lazy lists set a `contentType` | 🔵 |
+| `ConditionHoist` | A layout isn't emitted only to wrap one conditional child | ⚪ |
+| `InvalidReadOnlyComposable` | `@ReadOnlyComposable` functions only call read-only composables | 🟠 |
+| `MissingReadOnlyComposable` | Composables that only read composition data are `@ReadOnlyComposable` | ⚪ |
+| `UnnecessaryComposable` | Functions that don't use composition aren't `@Composable` | ⚪ |
+| `MissingNonRestartableComposable` | Pass-through wrappers are `@NonRestartableComposable` (opt-in) | ⚪ |
+| `UnnecessaryLaunchedEffect` | A `LaunchedEffect` that never suspends becomes a keyed `SideEffect` (opt-in, needs Compose Runtime 1.12+) | ⚪ |
 
 ### Stricter
 
@@ -231,6 +243,10 @@ guidelines. Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · �
 | `Material2Usage` | Migrate `androidx.compose.material` (M2) imports to Material 3 | 🔵 |
 
 > Suppress any rule with `@Suppress("<RuleId>")`, or toggle it in **Settings → Tools → ComposeGuard**.
+>
+> Every rule is also its own inspection under **Settings → Editor → Inspections → ComposeGuard**, where you can
+> change its severity, limit it to a scope, or switch it off in a shared inspection profile. The severities above
+> are the defaults.
 
 ## Statistics Dashboard
 

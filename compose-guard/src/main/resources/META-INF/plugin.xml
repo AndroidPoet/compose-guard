@@ -24,12 +24,13 @@
 
         <h3>Features</h3>
         <ul>
-            <li>39 compose rules covering naming, modifiers, state, parameters, and more</li>
+            <li>51 compose rules covering naming, modifiers, state, parameters, and more</li>
             <li>Real-time highlighting as you type</li>
             <li>Gutter icons showing violation status</li>
             <li>Inline hints for rule violations</li>
             <li>Quick fixes for common issues</li>
-            <li><b>NEW:</b> Statistics Dashboard - View violation counts by category, file, and rule</li>
+            <li>Per-rule severity and scope under Settings | Editor | Inspections</li>
+            <li>Statistics Dashboard - View violation counts by category, file, and rule</li>
         </ul>
 
         <h3>Rule Categories</h3>

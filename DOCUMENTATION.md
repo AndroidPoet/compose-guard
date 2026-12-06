@@ -75,7 +75,12 @@ Press `Alt+Enter` (Windows/Linux) or `Cmd+Enter` (macOS) on any highlighted issu
 
 ## Rules Reference
 
-ComposeGuard includes **39 rules** organized into 6 categories.
+ComposeGuard includes **51 rules** organized into 6 categories. The twelve added from Compose Rules 0.6.10
+(`StateParameter`, `VarsWithoutStateBacking`, `StaleRememberUpdatedState`, `ComputedStateNeverEqualPolicy`,
+`ComputedStateWrite`, `ModifierForwardedToEveryBranch`, `ConditionHoist`, `InvalidReadOnlyComposable`,
+`MissingReadOnlyComposable`, `UnnecessaryComposable`, `MissingNonRestartableComposable`,
+`UnnecessaryLaunchedEffect`) are summarised in the README rule reference; each links to its upstream
+description from the inspection.
 
 ### Naming Rules
 

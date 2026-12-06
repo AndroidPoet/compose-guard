@@ -27,12 +27,12 @@ jobs:
       is_release: ${{ steps.check-release.outputs.is_release }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5.0.0
         with:
           fetch-depth: 0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5.0.0
         with:
           distribution: 'zulu'
           java-version: 21
@@ -91,10 +91,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5.0.0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5.0.0
         with:
           distribution: 'zulu'
           java-version: 21
@@ -121,10 +121,10 @@ jobs:
     if: github.event.inputs.publish == 'true'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5.0.0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5.0.0
         with:
           distribution: 'zulu'
           java-version: 21
@@ -153,7 +153,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5.0.0
 
       - name: Download plugin artifact
         uses: actions/download-artifact@v4
