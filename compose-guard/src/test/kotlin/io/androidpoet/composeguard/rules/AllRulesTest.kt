@@ -457,13 +457,13 @@ class AllRulesTest {
   @Test
   fun testAllModifierRules_count() {
     val rules = ComposeRuleRegistry.getRulesByCategory(RuleCategory.MODIFIER)
-    assertEquals(7, rules.size)
+    assertEquals(8, rules.size)
   }
 
   @Test
   fun testAllStateRules_count() {
     val rules = ComposeRuleRegistry.getRulesByCategory(RuleCategory.STATE)
-    assertEquals(8, rules.size)
+    assertEquals(13, rules.size)
   }
 
   @Test
@@ -475,7 +475,7 @@ class AllRulesTest {
   @Test
   fun testAllComposableRules_count() {
     val rules = ComposeRuleRegistry.getRulesByCategory(RuleCategory.COMPOSABLE)
-    assertEquals(10, rules.size)
+    assertEquals(16, rules.size)
   }
 
   @Test
@@ -486,7 +486,7 @@ class AllRulesTest {
 
   @Test
   fun testTotalRuleCount() {
-    assertEquals(39, ComposeRuleRegistry.getRuleCount())
+    assertEquals(51, ComposeRuleRegistry.getRuleCount())
   }
 
   @Test
@@ -540,6 +540,18 @@ class AllRulesTest {
       "UnstableCollections",
       "ComposableNestingDepth",
       "CompositionLocalAllowlist",
+      "StateParameter",
+      "VarsWithoutStateBacking",
+      "StaleRememberUpdatedState",
+      "ComputedStateNeverEqualPolicy",
+      "ComputedStateWrite",
+      "ModifierForwardedToEveryBranch",
+      "ConditionHoist",
+      "InvalidReadOnlyComposable",
+      "MissingReadOnlyComposable",
+      "UnnecessaryComposable",
+      "MissingNonRestartableComposable",
+      "UnnecessaryLaunchedEffect",
     )
 
     val actualIds = ComposeRuleRegistry.getAllRules().map { it.id }.sorted()
@@ -587,7 +599,7 @@ class AllRulesTest {
     assertTrue(totalWarnings > errorCount, "Expected more warnings than errors")
     assertTrue(totalWarnings > infoCount, "Expected more warnings than info")
 
-    assertEquals(39, errorCount + warningCount + weakWarningCount + infoCount)
+    assertEquals(51, errorCount + warningCount + weakWarningCount + infoCount)
   }
 
   @Test

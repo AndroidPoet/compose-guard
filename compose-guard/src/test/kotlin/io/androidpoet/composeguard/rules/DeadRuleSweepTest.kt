@@ -137,6 +137,38 @@ class DeadRuleSweepTest : BasePlatformTestCase() {
 
     @Composable fun DefaultsComponent() { }
     private object DefaultsComponentDefaults { val color = 0 }
+
+    @Composable fun StateParam(count: State<Int>) { }
+
+    @Composable fun UnbackedVar() { var count = 0 }
+
+    @Composable fun StaleRead(onDone: () -> Unit) {
+      val latest by rememberUpdatedState(onDone)
+      val action = remember { Holder(latest) }
+    }
+
+    val neverEqual = computedStateOf(neverEqualPolicy()) { 1 }
+
+    @Composable fun ComputedWrite() {
+      var hits by remember { mutableIntStateOf(0) }
+      val shown = computedStateOf { hits++; 1 }
+    }
+
+    @Composable fun Loading(modifier: Modifier = Modifier) { }
+    @Composable fun Loaded(modifier: Modifier = Modifier) { }
+    @Composable fun Branches(loading: Boolean, modifier: Modifier = Modifier) {
+      if (loading) { Loading() } else { Loaded(modifier) }
+    }
+
+    @Composable fun HoistCondition(show: Boolean) { Column { if (show) { Text("x") } } }
+
+    annotation class ReadOnlyComposable
+    @ReadOnlyComposable @Composable fun NotReadOnly() { Loading() }
+    @ReadOnlyComposable @Composable fun readDensity(): Int = 1
+    @Composable fun couldBeReadOnly(): Int = readDensity()
+
+    fun plain(name: String): String = name
+    @Composable fun formatLabel(name: String): String = plain(name)
   """.trimIndent()
 
   fun test_sweep() {

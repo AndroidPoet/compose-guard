@@ -19,9 +19,11 @@ import com.intellij.psi.util.PsiTreeUtil
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.rules.AnalysisContext
 import io.androidpoet.composeguard.rules.AnyFunctionRule
+import io.androidpoet.composeguard.rules.ComposeNames
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
+import io.androidpoet.composeguard.rules.refersTo
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
@@ -37,8 +39,7 @@ public class AvoidComposedRule : AnyFunctionRule() {
   override val requiresComposable: Boolean = false
 
   override fun shouldAnalyze(function: KtNamedFunction): Boolean {
-    val receiverType = function.receiverTypeReference?.text ?: return false
-    return receiverType == "Modifier" || receiverType.endsWith(".Modifier")
+    return function.receiverTypeReference?.refersTo(ComposeNames.MODIFIER) == true
   }
 
   private fun KtCallExpression.hasLambdaArgument(): Boolean {

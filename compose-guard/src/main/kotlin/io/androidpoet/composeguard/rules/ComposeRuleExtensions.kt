@@ -40,7 +40,6 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtWhenEntry
 import org.jetbrains.kotlin.psi.KtWhenExpression
 
-private const val COMPOSABLE_ANNOTATION = "Composable"
 private const val PREVIEW_ANNOTATION = "Preview"
 
 private val nonPreviewAnnotations = setOf(
@@ -108,9 +107,7 @@ private val sideEffectComposables = nonEmittingEffectComposables + setOf(
 )
 
 internal fun KtNamedFunction.isComposable(): Boolean {
-  return annotationEntries.any {
-    it.shortName?.asString() == COMPOSABLE_ANNOTATION
-  }
+  return hasAnnotation(ComposeNames.COMPOSABLE)
 }
 
 internal fun KtNamedFunction.isPreview(): Boolean {
@@ -170,8 +167,8 @@ private fun KtExpression.isUnitLikeExpression(): Boolean {
 }
 
 internal fun KtParameter.isModifierType(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): Boolean {
-  val typeName = typeReference?.text ?: return false
-  return typeName == "Modifier" || typeName.endsWith(".Modifier") || typeName in config.customModifiers
+  val type = typeReference ?: return false
+  return type.refersTo(ComposeNames.MODIFIER) || type.text in config.customModifiers
 }
 
 internal fun KtNamedFunction.getModifierParameter(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): KtParameter? {
