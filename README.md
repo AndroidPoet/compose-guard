@@ -44,6 +44,7 @@ while the code is still fresh instead of discovering them in a build log or a co
 
 - [Features](#features)
 - [Installation](#installation)
+- [For Coding Agents](#for-coding-agents)
 - [Quick Start](#quick-start)
 - [Suppressing Rules](#suppressing-rules)
 - [Rule Reference](#rule-reference)
@@ -75,6 +76,35 @@ while the code is still fresh instead of discovering them in a build log or a co
 4. Click **Install** and restart when prompted.
 
 Or install directly from the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/29308-composeguard).
+
+## For Coding Agents
+
+Coding agents work in a terminal, so they never see IDE inspections. The `composeguard` CLI (Rust,
+in [`cli/`](cli)) brings the rules to them. Each finding says what is wrong and gives the exact fix.
+It checks one file in about 15 ms.
+
+```bash
+cargo install --git https://github.com/AndroidPoet/compose-guard composeguard
+
+composeguard check app/src            # exit 1 when violations are found
+composeguard check --format json app/src
+composeguard explain remember-missing  # the rule with an avoid/prefer example
+```
+
+**Claude Code plugin.** After every edit to a `.kt` file, the plugin checks the composables the agent
+just touched and sends the violations back to the agent so it fixes them on the spot. It ignores
+pre-existing violations elsewhere in the file. If the CLI is not installed, the plugin does nothing.
+
+```
+/plugin marketplace add AndroidPoet/compose-guard
+/plugin install composeguard@compose-guard
+```
+
+The CLI implements 29 rules, covering parameters and their order, state, effects, content slots,
+modifiers and naming. Run `composeguard explain` for the list. It works from syntax alone, so the
+rules that need type information or project configuration are not in it yet: the opt-in rules
+(Material 2, unstable collections, preview naming, nesting depth, the CompositionLocal allowlist) and
+forwarding a modifier to every branch.
 
 ## Quick Start
 

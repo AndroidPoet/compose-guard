@@ -1,0 +1,17 @@
+{
+  "description": "After the agent edits a .kt file, report Compose guideline violations in the composables it touched (exit 2 feeds them back to the agent). No-op when the composeguard CLI is not installed.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v composeguard >/dev/null 2>&1 && exec composeguard hook || exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

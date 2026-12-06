@@ -1,0 +1,5 @@
+{
+  "name": "composeguard",
+  "description": "Checks every Kotlin edit against Jetpack Compose guidelines and hands the agent the exact fix. Requires the `composeguard` CLI on PATH.",
+  "version": "0.1.0"
+}
