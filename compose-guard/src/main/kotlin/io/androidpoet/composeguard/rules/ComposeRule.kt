@@ -47,6 +47,13 @@ public enum class RuleSeverity {
   INFO,
 }
 
+internal fun RuleSeverity.toHighlightType(): ProblemHighlightType = when (this) {
+  RuleSeverity.ERROR -> ProblemHighlightType.ERROR
+  RuleSeverity.WARNING -> ProblemHighlightType.WARNING
+  RuleSeverity.WEAK_WARNING -> ProblemHighlightType.WEAK_WARNING
+  RuleSeverity.INFO -> ProblemHighlightType.INFORMATION
+}
+
 public data class AnalysisContext(
   val file: KtFile,
   val isOnTheFly: Boolean = true,
@@ -105,13 +112,7 @@ public interface ComposeRule {
     quickFixes: List<LocalQuickFix> = emptyList(),
     severity: RuleSeverity? = null,
   ): ComposeRuleViolation {
-    val effectiveSeverity = severity ?: this.severity
-    val highlightType = when (effectiveSeverity) {
-      RuleSeverity.ERROR -> ProblemHighlightType.ERROR
-      RuleSeverity.WARNING -> ProblemHighlightType.WARNING
-      RuleSeverity.WEAK_WARNING -> ProblemHighlightType.WEAK_WARNING
-      RuleSeverity.INFO -> ProblemHighlightType.INFORMATION
-    }
+    val highlightType = (severity ?: this.severity).toHighlightType()
     return ComposeRuleViolation(
       rule = this,
       element = element,

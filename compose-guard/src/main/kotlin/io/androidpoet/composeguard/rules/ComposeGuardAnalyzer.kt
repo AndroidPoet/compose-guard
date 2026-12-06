@@ -46,10 +46,15 @@ public object ComposeGuardAnalyzer {
     }
   }
 
-  public fun analyzeFunction(function: KtNamedFunction, context: AnalysisContext): List<ComposeRuleViolation> {
+  /** With [only], runs that single rule instead of every enabled one. */
+  public fun analyzeFunction(
+    function: KtNamedFunction,
+    context: AnalysisContext,
+    only: ComposeRule? = null,
+  ): List<ComposeRuleViolation> {
     val isComposable = function.isComposable()
     val violations = mutableListOf<ComposeRuleViolation>()
-    for (rule in enabledRules(context)) {
+    for (rule in enabledRules(context, only)) {
       val runsOnAnyFunction = rule is AnyFunctionRule && !rule.requiresComposable
       if (!runsOnAnyFunction && !isComposable) continue
       for (violation in runRule(rule) { rule.analyzeFunction(function, context) }) {
@@ -61,18 +66,26 @@ public object ComposeGuardAnalyzer {
     return violations
   }
 
-  public fun analyzeProperty(property: KtProperty, context: AnalysisContext): List<ComposeRuleViolation> {
+  public fun analyzeProperty(
+    property: KtProperty,
+    context: AnalysisContext,
+    only: ComposeRule? = null,
+  ): List<ComposeRuleViolation> {
     if (!property.isCompositionLocal()) return emptyList()
-    return enabledRules(context).flatMap { rule ->
+    return enabledRules(context, only).flatMap { rule ->
       runRule(rule) { rule.analyzeProperty(property, context) }
         .filterNot { isSuppressed(it.element, rule.id) }
         .map { it.withFileSuppressFix() }
     }
   }
 
-  public fun analyzeClass(ktClass: KtClass, context: AnalysisContext): List<ComposeRuleViolation> {
+  public fun analyzeClass(
+    ktClass: KtClass,
+    context: AnalysisContext,
+    only: ComposeRule? = null,
+  ): List<ComposeRuleViolation> {
     if (!ktClass.isAnnotation()) return emptyList()
-    return enabledRules(context).flatMap { rule ->
+    return enabledRules(context, only).flatMap { rule ->
       if (rule !is AnnotationClassRule) return@flatMap emptyList()
       runRule(rule) { rule.analyzeClass(ktClass, context) }
         .filterNot { isSuppressed(it.element, rule.id) }
@@ -80,19 +93,23 @@ public object ComposeGuardAnalyzer {
     }
   }
 
-  public fun analyzeFile(file: KtFile, context: AnalysisContext): List<ComposeRuleViolation> {
-    return enabledRules(context).flatMap { rule ->
+  public fun analyzeFile(
+    file: KtFile,
+    context: AnalysisContext,
+    only: ComposeRule? = null,
+  ): List<ComposeRuleViolation> {
+    return enabledRules(context, only).flatMap { rule ->
       runRule(rule) { rule.analyzeElement(file, context) }
         .filterNot { isSuppressed(it.element, rule.id) }
         .map { it.withFileSuppressFix() }
     }
   }
 
-  private fun enabledRules(context: AnalysisContext): List<ComposeRule> {
+  private fun enabledRules(context: AnalysisContext, only: ComposeRule? = null): List<ComposeRule> {
     val forced = context.config.forcedEnabledRuleIds
-    if (forced.isEmpty()) return ComposeRuleRegistry.getEnabledRules()
     val settings = ComposeGuardSettingsState.getInstance()
-    return ComposeRuleRegistry.getAllRules().filter { it.id in forced || settings.isRuleEnabled(it.id, it.enabledByDefault) }
+    return (only?.let(::listOf) ?: ComposeRuleRegistry.getAllRules())
+      .filter { it.id in forced || settings.isRuleEnabled(it.id, it.enabledByDefault) }
   }
 
   private fun ComposeRuleViolation.withFileSuppressFix(): ComposeRuleViolation =

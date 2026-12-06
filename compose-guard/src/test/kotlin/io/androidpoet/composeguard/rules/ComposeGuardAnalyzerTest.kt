@@ -17,7 +17,7 @@ package io.androidpoet.composeguard.rules
 
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import io.androidpoet.composeguard.inspection.ComposeGuardInspection
+import io.androidpoet.composeguard.inspection.registeredComposeGuardInspections
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
@@ -40,7 +40,7 @@ class ComposeGuardAnalyzerTest : BasePlatformTestCase() {
   }
 
   fun test_inspection_reportsNestedViolationOnce() {
-    myFixture.enableInspections(ComposeGuardInspection())
+    myFixture.enableInspections(*registeredComposeGuardInspections().toTypedArray())
     configure(
       """
         @Composable fun Outer(modifier: Modifier = Modifier) {

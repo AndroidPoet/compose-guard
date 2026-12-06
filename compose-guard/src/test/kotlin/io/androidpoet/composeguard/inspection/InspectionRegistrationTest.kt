@@ -15,6 +15,8 @@
  */
 package io.androidpoet.composeguard.inspection
 
+import io.androidpoet.composeguard.rules.ComposeRuleRegistry
+import io.androidpoet.composeguard.rules.RuleSeverity
 import org.w3c.dom.Node
 import org.xml.sax.InputSource
 import javax.xml.parsers.DocumentBuilderFactory
@@ -23,34 +25,44 @@ import kotlin.test.assertEquals
 
 class InspectionRegistrationTest {
 
+  private data class Registration(val shortName: String, val displayName: String, val group: String, val level: String)
+
   @Test
-  fun composeGuardInspectionIsRegisteredInPluginXml() {
-    val xmlInspectionNode = composeGuardInspectionNode()
-    assertEquals(ComposeGuardInspection::class.java.name, xmlInspectionNode.attribute("implementationClass"))
+  fun test_pluginXml_registersOneInspectionPerRule() {
+    val expected = ComposeRuleRegistry.getAllRules().map { rule ->
+      Registration(
+        shortName = ComposeGuardInspection.shortNameFor(rule),
+        displayName = rule.name,
+        group = rule.category.displayName,
+        level = when (rule.severity) {
+          RuleSeverity.ERROR -> "ERROR"
+          RuleSeverity.WARNING -> "WARNING"
+          RuleSeverity.WEAK_WARNING -> "WEAK WARNING"
+          RuleSeverity.INFO -> "INFORMATION"
+        },
+      )
+    }
+
+    val registered = inspectionNodes().map { node ->
+      Registration(node.attribute("shortName"), node.attribute("displayName"), node.attribute("groupName"), node.attribute("level"))
+    }
+
+    assertEquals(expected, registered)
   }
 
   @Test
-  fun shortNameInPluginXmlMatchesInspectionClass() {
-    val xmlShortName = composeGuardInspectionNode().attribute("shortName")
-    assertEquals(xmlShortName, ComposeGuardInspection().shortName)
+  fun test_pluginXml_everyInspectionIsEnabledSoComposeGuardSettingsDecide() {
+    val enabledFlags = inspectionNodes().map { it.attribute("enabledByDefault") }.distinct()
+
+    assertEquals(listOf("true"), enabledFlags)
   }
 
-  @Test
-  fun shortNameRemainsComposeGuard() {
-    val xmlShortName = composeGuardInspectionNode().attribute("shortName")
-    assertEquals("ComposeGuard", xmlShortName)
-    assertEquals("ComposeGuard", ComposeGuardInspection().shortName)
-  }
-
-  private fun composeGuardInspectionNode(): Node {
+  private fun inspectionNodes(): List<Node> {
     val implClass = ComposeGuardInspection::class.java.name
     val stream = javaClass.classLoader.getResourceAsStream("META-INF/plugin.xml")!!
     val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(InputSource(stream))
     val nodes = document.getElementsByTagName("localInspection")
-    return (0 until nodes.length)
-      .map { nodes.item(it) }
-      .firstOrNull { it.attribute("implementationClass") == implClass }
-      ?: error("Missing localInspection entry for $implClass in META-INF/plugin.xml")
+    return (0 until nodes.length).map { nodes.item(it) }.filter { it.attribute("implementationClass") == implClass }
   }
 }
 
