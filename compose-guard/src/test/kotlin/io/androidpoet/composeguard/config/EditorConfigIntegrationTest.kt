@@ -90,6 +90,14 @@ class EditorConfigIntegrationTest : BasePlatformTestCase() {
     assertEquals("Box", reported[0].element.text)
   }
 
+  fun test_optInRules_enabledByTheirEditorConfigFlags() {
+    editorConfig("compose_missing_non_restartable_composable_enabled = true\ncompose_unnecessary_launched_effect_enabled = true")
+
+    val forced = ComposeGuardConfigService.getInstance(project).configFor(configure("@Composable fun A() {}")).forcedEnabledRuleIds
+
+    assertEquals(setOf("MissingNonRestartableComposable", "UnnecessaryLaunchedEffect"), forced)
+  }
+
   fun test_nestingDepth_disabledByDefault() {
     val file = configure("@Composable fun A(modifier: Modifier = Modifier) { Column(modifier) { Row { Box { Column { Text(\"x\") } } } } }")
     val reported = ComposeGuardAnalyzer.analyzeFunction(function(file, "A"), AnalysisContext(file))

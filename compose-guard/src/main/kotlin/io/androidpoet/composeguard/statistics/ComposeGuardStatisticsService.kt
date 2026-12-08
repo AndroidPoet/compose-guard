@@ -30,6 +30,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
+import io.androidpoet.composeguard.inspection.isEnabledInProfile
 import io.androidpoet.composeguard.rules.AnalysisContext
 import io.androidpoet.composeguard.rules.ComposeGuardAnalyzer
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
@@ -144,25 +145,29 @@ public class ComposeGuardStatisticsService(private val project: Project) {
     val violations = mutableListOf<ViolationInfo>()
     val context = AnalysisContext(file, isOnTheFly = false)
 
+    fun record(violation: ComposeRuleViolation) {
+      if (violation.isEnabledInProfile()) violations.add(createViolationInfo(violation, file))
+    }
+
     file.accept(object : KtTreeVisitorVoid() {
       override fun visitKtFile(file: KtFile) {
         super.visitKtFile(file)
-        ComposeGuardAnalyzer.analyzeFile(file, context).forEach { violations.add(createViolationInfo(it, file)) }
+        ComposeGuardAnalyzer.analyzeFile(file, context).forEach(::record)
       }
 
       override fun visitNamedFunction(function: KtNamedFunction) {
         super.visitNamedFunction(function)
-        ComposeGuardAnalyzer.analyzeFunction(function, context).forEach { violations.add(createViolationInfo(it, file)) }
+        ComposeGuardAnalyzer.analyzeFunction(function, context).forEach(::record)
       }
 
       override fun visitProperty(property: KtProperty) {
         super.visitProperty(property)
-        ComposeGuardAnalyzer.analyzeProperty(property, context).forEach { violations.add(createViolationInfo(it, file)) }
+        ComposeGuardAnalyzer.analyzeProperty(property, context).forEach(::record)
       }
 
       override fun visitClass(klass: KtClass) {
         super.visitClass(klass)
-        ComposeGuardAnalyzer.analyzeClass(klass, context).forEach { violations.add(createViolationInfo(it, file)) }
+        ComposeGuardAnalyzer.analyzeClass(klass, context).forEach(::record)
       }
     })
 

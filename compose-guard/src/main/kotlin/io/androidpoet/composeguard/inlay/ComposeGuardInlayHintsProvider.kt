@@ -30,6 +30,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.ui.JBColor
 import com.intellij.util.ui.ColorIcon
 import com.intellij.util.ui.JBUI
+import io.androidpoet.composeguard.inspection.isEnabledInProfile
 import io.androidpoet.composeguard.rules.AnalysisContext
 import io.androidpoet.composeguard.rules.ComposeGuardAnalyzer
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
@@ -91,7 +92,7 @@ public class ComposeGuardInlayHintsProvider :
           return true
         }
 
-        val violations = ComposeGuardAnalyzer.functionViolations(element)
+        val violations = ComposeGuardAnalyzer.functionViolations(element).filter { it.isEnabledInProfile() }
 
         if (violations.isEmpty()) {
           return true

@@ -74,6 +74,8 @@ public data class ComposeGuardConfig(
         if (flag("compose_disallow_unstable_collections")) add("UnstableCollections")
         if (flag("compose_preview_naming_enabled")) add("PreviewNaming")
         if (flag("compose_composable_nesting_depth_enabled")) add("ComposableNestingDepth")
+        if (flag("compose_missing_non_restartable_composable_enabled")) add("MissingNonRestartableComposable")
+        if (flag("compose_unnecessary_launched_effect_enabled")) add("UnnecessaryLaunchedEffect")
       }
 
       return ComposeGuardConfig(

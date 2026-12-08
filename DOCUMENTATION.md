@@ -913,7 +913,7 @@ ComposeGuard reads the same `compose_*` keys that the upstream [Compose Rules](h
 | `compose_allowed_lambda_parameter_names` | EventParameterNaming | Event parameter names exempt from the present-tense check |
 | `compose_preview_naming_strategy` | PreviewNaming | `anywhere` (default), `suffix`, or `prefix` |
 | `compose_composable_nesting_depth_threshold` | ComposableNestingDepth | Maximum nesting depth (default 3) |
-| `compose_disallow_material2`, `compose_disallow_unstable_collections`, `compose_preview_naming_enabled`, `compose_composable_nesting_depth_enabled` | rule enablement | `true` turns the rule on for this project regardless of IDE settings |
+| `compose_disallow_material2`, `compose_disallow_unstable_collections`, `compose_preview_naming_enabled`, `compose_composable_nesting_depth_enabled`, `compose_missing_non_restartable_composable_enabled`, `compose_unnecessary_launched_effect_enabled` | rule enablement | `true` turns the rule on for this project regardless of IDE settings |
 
 ```ini
 root = true

@@ -23,6 +23,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.ui.JBColor
 import com.intellij.util.ui.ColorIcon
 import com.intellij.util.ui.JBUI
+import io.androidpoet.composeguard.inspection.isEnabledInProfile
 import io.androidpoet.composeguard.rules.ComposeGuardAnalyzer
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleSeverity
@@ -47,7 +48,7 @@ public class ComposeGuardLineMarkerProvider : LineMarkerProvider {
     for (element in elements) {
       val function = element.parent as? KtNamedFunction ?: continue
       if (element != function.nameIdentifier || !function.isComposable()) continue
-      val violations = ComposeGuardAnalyzer.functionViolations(function)
+      val violations = ComposeGuardAnalyzer.functionViolations(function).filter { it.isEnabledInProfile() }
       if (violations.isEmpty()) continue
       val tooltip = buildTooltip(violations)
       result.add(

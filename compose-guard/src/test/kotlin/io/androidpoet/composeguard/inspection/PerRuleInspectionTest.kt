@@ -22,8 +22,12 @@ import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ex.LocalInspectionToolWrapper
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import io.androidpoet.composeguard.rules.ComposeGuardAnalyzer
 import io.androidpoet.composeguard.rules.ComposeRuleRegistry
+import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.psi.KtNamedFunction
 
 /** The tools exactly as plugin.xml registers them: one [ComposeGuardInspection] per rule. */
 internal fun registeredComposeGuardInspections(): List<LocalInspectionTool> {
@@ -84,6 +88,20 @@ class PerRuleInspectionTest : BasePlatformTestCase() {
     val severity = myFixture.doHighlighting().single { it.description?.startsWith("[StateParameter]") == true }.severity
 
     assertEquals(HighlightSeverity.ERROR, severity)
+  }
+
+  fun test_isEnabledInProfile_falseOnceTheInspectionIsDisabled() {
+    val tool = tool("StateParameter")
+    myFixture.enableInspections(tool)
+    val file = myFixture.configureByText("Sample.kt", code) as KtFile
+    val function = PsiTreeUtil.findChildOfType(file, KtNamedFunction::class.java)!!
+    val violation = ComposeGuardAnalyzer.functionViolations(function).first { it.rule.id == "StateParameter" }
+    val enabledBefore = violation.isEnabledInProfile()
+
+    myFixture.disableInspections(tool)
+
+    assertTrue(enabledBefore)
+    assertFalse(violation.isEnabledInProfile())
   }
 
   fun test_description_namesTheRuleAndItsSuppressId() {

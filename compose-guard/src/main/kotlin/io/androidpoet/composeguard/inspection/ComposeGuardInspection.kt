@@ -15,11 +15,13 @@
  */
 package io.androidpoet.composeguard.inspection
 
+import com.intellij.codeInsight.daemon.HighlightDisplayKey
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.openapi.roots.TestSourcesFilter
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.profile.codeInspection.InspectionProjectProfileManager
 import com.intellij.psi.PsiElementVisitor
 import io.androidpoet.composeguard.rules.AnalysisContext
 import io.androidpoet.composeguard.rules.ComposeGuardAnalyzer
@@ -119,4 +121,16 @@ public class ComposeGuardInspection : LocalInspectionTool() {
 
     public fun shortNameFor(rule: ComposeRule): String = SHORT_NAME_PREFIX + rule.id
   }
+}
+
+/**
+ * Whether the inspection profile reports this violation at its element. The gutter icon, the inlay
+ * hint and the project scan ask this so a rule switched off (or scoped away) in
+ * Settings | Editor | Inspections disappears from them as well.
+ */
+internal fun ComposeRuleViolation.isEnabledInProfile(): Boolean {
+  if (!element.isValid) return false
+  // No key means the tool is not registered (a rule added without a plugin.xml entry): show it.
+  val key = HighlightDisplayKey.find(ComposeGuardInspection.shortNameFor(rule)) ?: return true
+  return InspectionProjectProfileManager.getInstance(element.project).currentProfile.isToolEnabled(key, element)
 }
