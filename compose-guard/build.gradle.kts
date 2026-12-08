@@ -26,7 +26,7 @@ kotlin {
 }
 
 group = "io.androidpoet"
-version = "1.3.0"
+version = "1.4.0"
 
 repositories {
   mavenCentral()
@@ -76,6 +76,15 @@ intellijPlatform {
             Based on <a href="https://mrmans0n.github.io/compose-rules/">Compose Rules</a> documentation.
         """.trimIndent()
     changeNotes = """
+            <b>1.4.0</b>
+            <ul>
+                <li><b>Twelve new rules</b> from Compose Rules 0.6.10 (51 in total): StateParameter, VarsWithoutStateBacking, StaleRememberUpdatedState, ComputedStateNeverEqualPolicy, ComputedStateWrite, ModifierForwardedToEveryBranch, ConditionHoist, InvalidReadOnlyComposable, MissingReadOnlyComposable, UnnecessaryComposable, and the opt-in MissingNonRestartableComposable and UnnecessaryLaunchedEffect.</li>
+                <li><b>One inspection per rule</b>: every rule has its own entry under Settings | Editor | Inspections | ComposeGuard, so severity and scope can be set per rule and shared through inspection profiles. Gutter icons, inlay hints and the project scan follow the profile. The single ComposeGuard inspection is gone; a profile that disabled or scoped it needs the same change on the per-rule entries.</li>
+                <li><b>Import-aware matching</b>: <code>@Composable</code>, <code>Modifier</code>, <code>State</code> and <code>MutableState</code> are matched through the file's imports, so import aliases work and your own same-named classes are no longer flagged.</li>
+                <li><b>New quick fixes</b>: remove <code>neverEqualPolicy()</code>, pass the modifier to a branch, add <code>@ReadOnlyComposable</code> / <code>@NonRestartableComposable</code>, remove an unneeded <code>@Composable</code> or <code>@ReadOnlyComposable</code>.</li>
+                <li><b>.editorconfig</b>: <code>compose_missing_non_restartable_composable_enabled</code> and <code>compose_unnecessary_launched_effect_enabled</code> turn the two new opt-in rules on per project.</li>
+                <li>A one-time notification asks for a Marketplace rating after two weeks of use.</li>
+            </ul>
             <b>1.3.0</b>
             <ul>
                 <li><b>Project configuration via .editorconfig</b>: the same <code>compose_*</code> keys as the upstream Compose Rules ktlint ruleset are honoured (allowed composable names, custom content emitters, modifier visibility scope, custom modifier types, treat-as-lambda aliases, ViewModel factories, allowed CompositionLocals, allowed forwarding, allowed Material 2 imports, preview naming strategy, nesting depth, and the disallow/enable switches). Nested files merge up to <code>root = true</code>.</li>
