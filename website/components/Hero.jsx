@@ -12,7 +12,7 @@ export function Hero() {
   return (
     <div className="cg-hero">
       <div className="cg-hero-glow" aria-hidden="true" />
-      <span className="cg-hero-badge">Android Studio &amp; IntelliJ IDEA · 37 rules</span>
+      <span className="cg-hero-badge">Android Studio &amp; IntelliJ IDEA · 51 rules</span>
       <h1 className="cg-hero-title">ComposeGuard</h1>
       <p className="cg-hero-sub">
         Catch Jetpack Compose mistakes as you type — best-practice rules surfaced live in

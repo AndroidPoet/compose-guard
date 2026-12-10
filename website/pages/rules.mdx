@@ -1,11 +1,11 @@
 ---
 title: Rule Reference
-description: All 37 ComposeGuard rules across six categories, what each checks, and its severity.
+description: All 51 ComposeGuard rules across six categories, what each checks, and its severity.
 ---
 
 # Rule Reference
 
-ComposeGuard ships **37 rules** based on the
+ComposeGuard ships **51 rules** based on the
 [Compose Rules](https://mrmans0n.github.io/compose-rules/) guidelines. Each table lists the
 **rule id** (the same id shown in the warning and used by `@Suppress`), what it checks, and its
 severity.
@@ -34,6 +34,7 @@ Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · 🔵 Info.
 | `ModifierReuse` | The same modifier isn't applied to multiple live nodes | 🟠 |
 | `ModifierOrder` | Modifier chain order is intentional (e.g. `padding` before `clickable`) | 🟠 |
 | `AvoidComposed` | Prefer `Modifier.Node` over the deprecated `composed { }` factory | 🟠 |
+| `ModifierForwardedToEveryBranch` | When one branch of a root `if`/`when` forwards the modifier, every branch does | 🟠 |
 
 ## State
 
@@ -46,6 +47,11 @@ Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · 🔵 Info.
 | `DeferStateReads` | Fast-changing state reads are deferred to lambda modifiers | 🟠 |
 | `HoistState` | State is hoisted to the appropriate level | 🔵 |
 | `MutableStateParameter` | Pass `value` + callback instead of a `MutableState` parameter | 🟠 |
+| `StateParameter` | Pass the value instead of a `State<T>` parameter | 🟠 |
+| `VarsWithoutStateBacking` | Local `var`s in a composable are backed by snapshot state | 🟠 |
+| `StaleRememberUpdatedState` | A `rememberUpdatedState` value isn't read eagerly inside `remember { }` | 🟠 |
+| `ComputedStateNeverEqualPolicy` | `computedStateOf` isn't given `neverEqualPolicy()` | 🟠 |
+| `ComputedStateWrite` | The `computedStateOf` calculation doesn't write to state | 🟠 |
 
 ## Parameters
 
@@ -69,14 +75,22 @@ Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · 🔵 Info.
 | `MovableContent` | `movableContentOf` is remembered | 🔴 |
 | `PreviewVisibility` | `@Preview` composables are `private` | 🟠 |
 | `ComponentDefaultsVisibility` | A `<Component>Defaults` object matches its composable's visibility | 🟠 |
-| `LazyListMissingKey` | Lazy list items provide a stable `key` | 🟠 |
+| `LazyListMissingKey` | Lazy list items provide a stable `key` | 🔵 |
+| `ComposableNestingDepth` | Composables are not nested deeper than the configured limit (opt-in) | ⚪ |
 | `LazyListContentType` | Heterogeneous lazy lists set a `contentType` | 🔵 |
+| `ConditionHoist` | A layout isn't emitted only to wrap one conditional child | ⚪ |
+| `InvalidReadOnlyComposable` | `@ReadOnlyComposable` functions only call read-only composables | 🟠 |
+| `MissingReadOnlyComposable` | Composables that only read composition data are `@ReadOnlyComposable` | ⚪ |
+| `UnnecessaryComposable` | Functions that don't use composition aren't `@Composable` | ⚪ |
+| `MissingNonRestartableComposable` | Pass-through wrappers are `@NonRestartableComposable` (opt-in) | ⚪ |
+| `UnnecessaryLaunchedEffect` | A `LaunchedEffect` that never suspends becomes a keyed `SideEffect` (opt-in, needs Compose Runtime 1.12+) | ⚪ |
 
 ## Stricter
 
 | Rule id | Checks | Severity |
 |---------|--------|:--------:|
 | `UnstableCollections` | Prefer `ImmutableList` / `PersistentList` over `List`, `Set`, `Map` | 🟠 |
+| `CompositionLocalAllowlist` | Custom CompositionLocals are declared only when allowlisted (opt-in) | 🟠 |
 | `Material2Usage` | Migrate `androidx.compose.material` (M2) imports to Material 3 | 🔵 |
 
 Every rule can be suppressed with `@Suppress("<RuleId>")` (see
