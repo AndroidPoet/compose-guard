@@ -24,15 +24,15 @@ import kotlin.test.assertTrue
 class ComposeRuleRegistryTest {
 
   @Test
-  fun testGetAllRules_returns36Rules() {
+  fun testGetAllRules_returns51Rules() {
     val rules = ComposeRuleRegistry.getAllRules()
 
-    assertEquals(37, rules.size)
+    assertEquals(51, rules.size)
   }
 
   @Test
-  fun testGetRuleCount_returns36() {
-    assertEquals(37, ComposeRuleRegistry.getRuleCount())
+  fun testGetRuleCount_returns51() {
+    assertEquals(51, ComposeRuleRegistry.getRuleCount())
   }
 
   @Test
@@ -150,7 +150,7 @@ class ComposeRuleRegistryTest {
   fun testGetRulesByCategory_modifierCategory() {
     val modifierRules = ComposeRuleRegistry.getRulesByCategory(RuleCategory.MODIFIER)
 
-    assertEquals(7, modifierRules.size)
+    assertEquals(8, modifierRules.size)
     assertTrue(modifierRules.all { it.category == RuleCategory.MODIFIER })
   }
 
@@ -158,7 +158,7 @@ class ComposeRuleRegistryTest {
   fun testGetRulesByCategory_stateCategory() {
     val stateRules = ComposeRuleRegistry.getRulesByCategory(RuleCategory.STATE)
 
-    assertEquals(8, stateRules.size)
+    assertEquals(13, stateRules.size)
     assertTrue(stateRules.all { it.category == RuleCategory.STATE })
   }
 
@@ -174,7 +174,7 @@ class ComposeRuleRegistryTest {
   fun testGetRulesByCategory_composableCategory() {
     val composableRules = ComposeRuleRegistry.getRulesByCategory(RuleCategory.COMPOSABLE)
 
-    assertEquals(9, composableRules.size)
+    assertEquals(16, composableRules.size)
     assertTrue(composableRules.all { it.category == RuleCategory.COMPOSABLE })
   }
 
@@ -182,7 +182,7 @@ class ComposeRuleRegistryTest {
   fun testGetRulesByCategory_stricterCategory() {
     val stricterRules = ComposeRuleRegistry.getRulesByCategory(RuleCategory.STRICTER)
 
-    assertEquals(2, stricterRules.size)
+    assertEquals(3, stricterRules.size)
     assertTrue(stricterRules.all { it.category == RuleCategory.STRICTER })
   }
 
@@ -221,11 +221,11 @@ class ComposeRuleRegistryTest {
     val rulesByCategories = ComposeRuleRegistry.getRulesByCategories()
 
     assertEquals(6, rulesByCategories[RuleCategory.NAMING]?.size)
-    assertEquals(7, rulesByCategories[RuleCategory.MODIFIER]?.size)
-    assertEquals(8, rulesByCategories[RuleCategory.STATE]?.size)
+    assertEquals(8, rulesByCategories[RuleCategory.MODIFIER]?.size)
+    assertEquals(13, rulesByCategories[RuleCategory.STATE]?.size)
     assertEquals(5, rulesByCategories[RuleCategory.PARAMETER]?.size)
-    assertEquals(9, rulesByCategories[RuleCategory.COMPOSABLE]?.size)
-    assertEquals(2, rulesByCategories[RuleCategory.STRICTER]?.size)
+    assertEquals(16, rulesByCategories[RuleCategory.COMPOSABLE]?.size)
+    assertEquals(3, rulesByCategories[RuleCategory.STRICTER]?.size)
   }
 
   @Test

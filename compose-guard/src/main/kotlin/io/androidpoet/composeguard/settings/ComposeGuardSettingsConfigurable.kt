@@ -45,60 +45,20 @@ public class ComposeGuardSettingsConfigurable : Configurable {
   private var gutterIconsCheckbox: JBCheckBox? = null
   private var inlayHintsCheckbox: JBCheckBox? = null
   private var suppressBuiltInCheckbox: JBCheckBox? = null
+  private var analyzeTestSourcesCheckbox: JBCheckBox? = null
 
   private val categoryCheckboxes = mutableMapOf<RuleCategory, JBCheckBox>()
 
   private val ruleCheckboxes = mutableMapOf<String, JBCheckBox>()
 
-  private val rulesByCategory = mapOf(
-    RuleCategory.NAMING to listOf(
-      RuleInfo("ComposableNaming", "Composable Naming", "Composables returning Unit should use PascalCase"),
-      RuleInfo("ComposableAnnotationNaming", "Composable Annotation Naming", "Custom composable annotations should end with 'Composable'"),
-      RuleInfo("CompositionLocalNaming", "CompositionLocal Naming", "CompositionLocal should start with 'Local'"),
-      RuleInfo("EventParameterNaming", "Event Parameter Naming", "Event parameters should start with 'on'"),
-      RuleInfo("MultipreviewNaming", "Multipreview Naming", "Multipreview annotations should have a proper name"),
-      RuleInfo("PreviewNaming", "Preview Naming", "Preview functions should end with 'Preview'"),
-    ),
-    RuleCategory.MODIFIER to listOf(
-      RuleInfo("ModifierRequired", "Modifier Required", "Public composables should have a modifier parameter"),
-      RuleInfo("ModifierDefaultValue", "Modifier Default Value", "Modifier parameters should have default value"),
-      RuleInfo("ModifierNaming", "Modifier Naming", "Modifier parameter should be named 'modifier'"),
-      RuleInfo("ModifierTopMost", "Modifier Top Most", "Modifier should be applied to the root composable"),
-      RuleInfo("ModifierReuse", "Modifier Reuse", "Avoid reusing modifier instances"),
-      RuleInfo("ModifierOrder", "Modifier Order", "Modifier chain order matters for behavior"),
-      RuleInfo("AvoidComposed", "Avoid Composed", "Avoid using Modifier.composed()"),
-    ),
-    RuleCategory.STATE to listOf(
-      RuleInfo("RememberState", "Remember State", "State should be wrapped in remember {}"),
-      RuleInfo("TypeSpecificState", "Type Specific State", "Use type-specific state functions"),
-      RuleInfo("MutableStateParameter", "Mutable State Parameter", "Avoid MutableState as parameter"),
-      RuleInfo("HoistState", "Hoist State", "State should be hoisted when appropriate"),
-      RuleInfo("DerivedStateOfCandidate", "Remember with Keys", "Computed values should use remember with keys"),
-      RuleInfo("FrequentRecomposition", "Lifecycle-Aware Collection", "Suggest collectAsStateWithLifecycle for flows"),
-      RuleInfo("LambdaParameterInEffect", "Lambda Parameter In Effect", "Lambda parameters in effects should be keyed"),
-    ),
-    RuleCategory.PARAMETER to listOf(
-      RuleInfo("ParameterOrdering", "Parameter Ordering", "Parameters should be ordered correctly"),
-      RuleInfo("TrailingLambda", "Trailing Lambda", "Lambda parameters should be trailing"),
-      RuleInfo("MutableParameter", "Mutable Parameter", "Avoid mutable types as parameters"),
-      RuleInfo("ExplicitDependencies", "Explicit Dependencies", "Explicit dependencies in effects"),
-      RuleInfo("ViewModelForwarding", "ViewModel Forwarding", "Don't forward ViewModels as parameters"),
-    ),
-    RuleCategory.COMPOSABLE to listOf(
-      RuleInfo("ContentEmission", "Content Emission", "Content emission patterns"),
-      RuleInfo("MultipleContentEmitters", "Multiple Content Emitters", "Multiple content slots handling"),
-      RuleInfo("ContentSlotReused", "Content Slot Reused", "Content slot reuse patterns"),
-      RuleInfo("EffectKeys", "Effect Keys", "Effect dependencies and keys"),
-      RuleInfo("MovableContent", "Movable Content", "Movable content usage"),
-      RuleInfo("PreviewVisibility", "Preview Visibility", "Preview function visibility"),
-      RuleInfo("LazyListContentType", "LazyList ContentType", "Heterogeneous LazyLists should use contentType"),
-      RuleInfo("LazyListMissingKey", "LazyList Missing Key", "LazyList items() should have a key parameter"),
-    ),
-    RuleCategory.STRICTER to listOf(
-      RuleInfo("Material2Usage", "Material 2 Usage", "Don't use Material 2 (use Material 3 instead)"),
-      RuleInfo("UnstableCollections", "Unstable Collections", "Avoid unstable collections"),
-    ),
-  )
+  private val rulesByCategory: Map<RuleCategory, List<RuleInfo>> =
+    ComposeRuleRegistry.getRulesByCategories()
+      .toSortedMap(compareBy { it.ordinal })
+      .mapValues { (_, rules) ->
+        rules.map { rule ->
+          RuleInfo(rule.id, rule.name, rule.description.lineSequence().first().trim())
+        }
+      }
 
   override fun getDisplayName(): String = "ComposeGuard"
 
@@ -224,6 +184,15 @@ public class ComposeGuardSettingsConfigurable : Configurable {
         alignmentX = Component.LEFT_ALIGNMENT
       }
       add(suppressPanel)
+
+      analyzeTestSourcesCheckbox = JBCheckBox("Analyze test sources", settings.analyzeTestSources).apply {
+        toolTipText = "Uncheck to skip files under test source roots in the editor and in project scans"
+      }
+      val testSourcesPanel = JPanel(FlowLayout(FlowLayout.LEFT, 15, 0)).apply {
+        add(analyzeTestSourcesCheckbox)
+        alignmentX = Component.LEFT_ALIGNMENT
+      }
+      add(testSourcesPanel)
     }
   }
 
@@ -327,6 +296,7 @@ public class ComposeGuardSettingsConfigurable : Configurable {
     gutterIconsCheckbox?.isSelected = true
     inlayHintsCheckbox?.isSelected = true
     suppressBuiltInCheckbox?.isSelected = true
+    analyzeTestSourcesCheckbox?.isSelected = true
 
     for ((_, rules) in rulesByCategory) {
       for (rule in rules) {
@@ -348,6 +318,7 @@ public class ComposeGuardSettingsConfigurable : Configurable {
     if (gutterIconsCheckbox?.isSelected != settings.showRuleGutterIcons) return true
     if (inlayHintsCheckbox?.isSelected != settings.showRuleInlayHints) return true
     if (suppressBuiltInCheckbox?.isSelected != settings.suppressBuiltInInspections) return true
+    if (analyzeTestSourcesCheckbox?.isSelected != settings.analyzeTestSources) return true
 
     for ((_, rules) in rulesByCategory) {
       for (rule in rules) {
@@ -368,6 +339,7 @@ public class ComposeGuardSettingsConfigurable : Configurable {
     settings.showRuleGutterIcons = gutterIconsCheckbox?.isSelected ?: true
     settings.showRuleInlayHints = inlayHintsCheckbox?.isSelected ?: true
     settings.suppressBuiltInInspections = suppressBuiltInCheckbox?.isSelected ?: true
+    settings.analyzeTestSources = analyzeTestSourcesCheckbox?.isSelected ?: true
 
     for ((ruleId, checkbox) in ruleCheckboxes) {
       settings.setRuleEnabled(ruleId, checkbox.isSelected)
@@ -385,6 +357,7 @@ public class ComposeGuardSettingsConfigurable : Configurable {
     gutterIconsCheckbox?.isSelected = settings.showRuleGutterIcons
     inlayHintsCheckbox?.isSelected = settings.showRuleInlayHints
     suppressBuiltInCheckbox?.isSelected = settings.suppressBuiltInInspections
+    analyzeTestSourcesCheckbox?.isSelected = settings.analyzeTestSources
 
     loadCheckboxStates(settings)
   }
@@ -395,6 +368,7 @@ public class ComposeGuardSettingsConfigurable : Configurable {
     gutterIconsCheckbox = null
     inlayHintsCheckbox = null
     suppressBuiltInCheckbox = null
+    analyzeTestSourcesCheckbox = null
     categoryCheckboxes.clear()
     ruleCheckboxes.clear()
   }

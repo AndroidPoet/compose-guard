@@ -20,6 +20,7 @@ In practice, watch out for these common issues:
 
 - Do not pass ViewModels (or objects from DI) down.
 - Do not pass `MutableState<T>` instances down.
+- Do not pass `State<T>` instances down.
 - Do not pass inherently mutable types that cannot be observed.
 
 Instead, pass the relevant data to the function and use lambdas for callbacks.
@@ -37,6 +38,84 @@ Be careful when using `mutableStateOf` (or any of the other `State<T>` builders)
 !!! info ""
 
     :material-chevron-right-box: [compose:remember-missing-check](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/RememberStateMissing.kt) ktlint :material-chevron-right-box: [RememberMissing](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/RememberStateMissing.kt) detekt
+
+### Do not use neverEqualPolicy with computedStateOf
+
+`computedStateOf` only invalidates its readers when the result of its calculation changes according to its `policy`. With `neverEqualPolicy()` no two results are ever considered equal, so every change in the state read by the calculation invalidates the readers, which defeats the purpose of using `computedStateOf` in the first place.
+
+```kotlin
+// ❌ Recomposes on every scroll change
+val showScrollToTop by remember {
+    computedStateOf(neverEqualPolicy()) { listState.firstVisibleItemIndex > 0 }
+}
+
+// ✅ Recomposes only when the result changes
+val showScrollToTop by remember {
+    computedStateOf { listState.firstVisibleItemIndex > 0 }
+}
+```
+
+More information: [computedStateOf](https://developer.android.com/reference/kotlin/androidx/compose/runtime/package-summary#computedStateOf(androidx.compose.runtime.SnapshotMutationPolicy,kotlin.Function0)), [computedStateOf vs derivedStateOf, by Jaewoong Eum](https://doveletter.dev/articles/computedstateof-vs-derivedstateof)
+
+!!! info ""
+
+    :material-chevron-right-box: [compose:computed-state-never-equal-policy-check](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/ComputedStateNeverEqualPolicy.kt) ktlint :material-chevron-right-box: [ComputedStateNeverEqualPolicy](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/ComputedStateNeverEqualPolicy.kt) detekt
+
+### Do not write to state in computedStateOf
+
+The calculation of `computedStateOf` runs in a read-only snapshot. Unlike with `derivedStateOf`, writing to any state in it (even a debug counter) throws an `IllegalStateException` at runtime, so be extra careful when migrating from `derivedStateOf` to `computedStateOf`.
+
+```kotlin
+// ❌ Throws when the value is read
+var calculations by remember { mutableIntStateOf(0) }
+val showScrollToTop by remember {
+    computedStateOf {
+        calculations++
+        listState.firstVisibleItemIndex > 0
+    }
+}
+
+// ✅ The calculation only reads state
+val showScrollToTop by remember {
+    computedStateOf { listState.firstVisibleItemIndex > 0 }
+}
+```
+
+This rule is detekt-only and uses detekt's analysis API. It finds direct writes (assignments and increments of state values or state-delegated properties) in the calculation, but not writes that happen in functions called from it.
+
+!!! info ""
+
+    :material-chevron-right-box: [ComputedStateWrite](https://github.com/mrmans0n/compose-rules/blob/main/rules/detekt/src/main/kotlin/io/nlopez/compose/rules/detekt/ComputedStateWriteCheck.kt) detekt
+
+### Back composable vars with State
+
+Local `var` properties in composable scopes are not observable by Compose unless they are backed by snapshot state. If a `var` changes without going through `State`, Compose cannot automatically recompose the UI that depends on it.
+
+```kotlin
+// ❌ This value can change without invalidating composition.
+@Composable
+fun Counter() {
+    var count = 0
+    Button(onClick = { count++ }) {
+        Text("$count")
+    }
+}
+
+// ✅ Back mutable local UI state with snapshot state.
+@Composable
+fun Counter() {
+    var count by remember { mutableStateOf(0) }
+    Button(onClick = { count++ }) {
+        Text("$count")
+    }
+}
+```
+
+This rule is detekt-only and uses detekt's analysis API.
+
+!!! info ""
+
+    :material-chevron-right-box: [VarsWithoutStateBacking](https://github.com/mrmans0n/compose-rules/blob/main/rules/detekt/src/main/kotlin/io/nlopez/compose/rules/detekt/VarsWithoutStateBackingCheck.kt) detekt
 
 ### Use mutableStateOf type-specific variants when possible
 
@@ -115,6 +194,28 @@ More info: [Compose API guidelines](https://android.googlesource.com/platform/fr
 
     :material-chevron-right-box: [compose:mutable-state-param-check](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/MutableStateParameter.kt) ktlint :material-chevron-right-box: [MutableStateParam](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/MutableStateParameter.kt) detekt
 
+### Do not use State as a parameter
+
+Using `State<T>` as a parameter encourages passing state holders instead of values, which makes components harder to reason about and test.
+
+Instead, pass the snapshot state value and expose callbacks to report changes.
+
+```kotlin
+// ❌ Passing State down
+@Composable
+fun Counter(label: String, count: State<Int>) { /* ... */ }
+
+// ✅ Pass values and events instead
+@Composable
+fun Counter(label: String, count: Int, onCountChange: (Int) -> Unit) { /* ... */ }
+```
+
+More info: [Compose API guidelines](https://github.com/androidx/androidx/blob/androidx-main/compose/docs/compose-component-api-guidelines.md#statet-as-a-parameter)
+
+!!! info ""
+
+    :material-chevron-right-box: [compose:state-param-check](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/StateParameter.kt) ktlint :material-chevron-right-box: [StateParam](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/StateParameter.kt) detekt
+
 ### Be mindful of effect keys
 
 In Compose, effects like `LaunchedEffect`, `produceState`, and `DisposableEffect` use keys to control when they restart:
@@ -172,6 +273,44 @@ More info: [Restarting effects](https://developer.android.com/jetpack/compose/si
 !!! info ""
 
     :material-chevron-right-box: [compose:lambda-param-in-effect](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/LambdaParameterInRestartableEffect.kt) ktlint :material-chevron-right-box: [LambdaParameterInRestartableEffect](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/LambdaParameterInRestartableEffect.kt) detekt
+
+### Avoid unnecessary LaunchedEffect
+
+`LaunchedEffect` creates a coroutine. When its block only calls non-suspending functions, keyed `SideEffect` preserves the key-based execution without launching one.
+
+```kotlin
+// ❌ No work in this block needs a coroutine.
+LaunchedEffect(screenId) {
+    analytics.trackScreen(screenId)
+}
+
+// ✅ Run once for each screenId after composition applies its changes.
+SideEffect(screenId) {
+    analytics.trackScreen(screenId)
+}
+```
+
+Keyed `SideEffect` requires Compose Runtime 1.12.0 or later. The rule only reports when that keyed overload is available (Compose 1.12+), and leaves `LaunchedEffect` alone if any call cannot be resolved.
+
+Both effects wait for a successful composition, but `SideEffect` runs on the composition's apply dispatcher while `LaunchedEffect` launches a coroutine in the composition's context. Keep `LaunchedEffect` when a non-suspending API depends on that coroutine scheduling or lifecycle; configure its receiver type or fully qualified function name:
+
+```yaml
+Compose:
+  UnnecessaryLaunchedEffect:
+    active: true
+    allowedCallReceiverTypes:
+      - androidx.compose.ui.focus.FocusRequester
+    allowedCallNames:
+      - androidx.compose.ui.focus.FocusRequester.requestFocus
+```
+
+More info: [SideEffect API reference](https://developer.android.com/reference/kotlin/androidx/compose/runtime/SideEffect.composable)
+
+This rule is detekt-only and uses detekt's analysis API.
+
+!!! info ""
+
+    :material-chevron-right-box: [UnnecessaryLaunchedEffect](https://github.com/mrmans0n/compose-rules/blob/main/rules/detekt/src/main/kotlin/io/nlopez/compose/rules/detekt/UnnecessaryLaunchedEffectCheck.kt) detekt
 
 ### Do not emit content and return a result
 
@@ -256,6 +395,40 @@ This effectively ties the function to be called from a Column, but is still not 
     :material-chevron-right-box: [compose:multiple-emitters-check](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/MultipleContentEmitters.kt) ktlint :material-chevron-right-box: [MultipleEmitters](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/MultipleContentEmitters.kt) detekt
 
 > **Note**: To add your custom composables so they are used in this rule (things like your design system composables), you can add `composeEmitters` to this rule config in Detekt, or `compose_emitters` to your .editorconfig in ktlint.
+
+### Hoist single conditional layout content
+
+When a layout's only content is a conditional composable child, prefer hoisting the condition outside the layout. This keeps the conditional structure visible at the call site and avoids creating an otherwise empty layout when the condition is false.
+
+```kotlin
+// ❌ The Column exists only to wrap a conditional child.
+@Composable
+fun Content(showMessage: Boolean) {
+    Column {
+        if (showMessage) {
+            Text("Hello")
+        }
+    }
+}
+
+// ✅ Hoist the condition so the layout is only emitted when it has content.
+@Composable
+fun Content(showMessage: Boolean) {
+    if (showMessage) {
+        Column {
+            Text("Hello")
+        }
+    }
+}
+```
+
+Layouts with other composable siblings, composable `else` branches, slot lambdas with parameters, or explicitly configured layout arguments such as `modifier` are ignored. The rule only checks known content emitters; add custom layout composables through `contentEmitters` in Detekt.
+
+This rule is detekt-only and uses detekt's analysis API.
+
+!!! info ""
+
+    :material-chevron-right-box: [ConditionHoist](https://github.com/mrmans0n/compose-rules/blob/main/rules/detekt/src/main/kotlin/io/nlopez/compose/rules/detekt/ConditionHoistCheck.kt) detekt
 
 ### Slots for main content should be the trailing lambda
 
@@ -476,6 +649,136 @@ These need to persist across compositions; if detached from the composition, the
 
     :material-chevron-right-box: [compose:remember-content-missing-check](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/RememberContentMissing.kt) ktlint :material-chevron-right-box: [RememberContentMissing](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/RememberContentMissing.kt) detekt
 
+### Do not mark composables that emit content as read-only
+
+`@ReadOnlyComposable` promises that a composable only reads composition data and does not emit UI, call effects, or otherwise change the composition. A function or property getter marked with `@ReadOnlyComposable` should only call other composables that are also `@ReadOnlyComposable`.
+
+```kotlin
+// ❌ This function emits UI, so it is not read-only.
+@ReadOnlyComposable
+@Composable
+fun AvatarLabel(name: String) {
+    Text(name)
+}
+
+// ✅ Only read composition data in read-only composables.
+@ReadOnlyComposable
+@Composable
+fun currentDensity(): Density = LocalDensity.current
+```
+
+This rule is detekt-only and uses detekt's analysis API.
+
+!!! info ""
+
+    :material-chevron-right-box: [InvalidReadOnlyComposable](https://github.com/mrmans0n/compose-rules/blob/main/rules/detekt/src/main/kotlin/io/nlopez/compose/rules/detekt/InvalidReadOnlyComposableCheck.kt) detekt
+
+### Mark read-only composables as read-only
+
+If a composable function or property getter only calls other read-only composables or reads composition locals, it can be marked with `@ReadOnlyComposable`. This communicates the narrower contract to callers and lets other read-only composables use it safely.
+
+```kotlin
+// ❌ This only reads composition data, but callers cannot know it is read-only.
+@Composable
+fun currentDensity(): Density = LocalDensity.current
+
+// ✅ Mark read-only composables with both annotations.
+@ReadOnlyComposable
+@Composable
+fun currentDensity(): Density = LocalDensity.current
+```
+
+Library calls without a lambda, like `uppercase()` or `orEmpty()`, and library operators, like `+`, `!=` or `?:`, do not prevent the report. Calls and operators declared in your own module, and assignments, still do.
+
+This rule is detekt-only and uses detekt's analysis API.
+
+!!! info ""
+
+    :material-chevron-right-box: [MissingReadOnlyComposable](https://github.com/mrmans0n/compose-rules/blob/main/rules/detekt/src/main/kotlin/io/nlopez/compose/rules/detekt/MissingReadOnlyComposableCheck.kt) detekt
+
+### Mark pass-through composables as non-restartable
+
+A `Unit` composable that only forwards safe arguments to one other `Unit` composable may not need its own restart and skip boundary. Mark it with `@NonRestartableComposable` when that boundary adds no value.
+
+```kotlin
+// ❌ This wrapper only delegates.
+@Composable
+fun Avatar(name: String) = AvatarContent(name)
+
+// ✅ The wrapper does not create another restart boundary.
+@NonRestartableComposable
+@Composable
+fun Avatar(name: String) = AvatarContent(name)
+```
+
+The rule only reports direct single-call functions and property getters. It ignores calculated arguments or defaults, lambdas, non-concrete declarations, and composables with explicit group contracts.
+
+This rule is detekt-only and uses detekt's analysis API. `@NonRestartableComposable`, `@NonSkippableComposable`, and `@ExplicitGroupsComposable` have source retention, so their use on a composable from a compiled dependency cannot be observed; review those findings before applying the annotation.
+
+!!! info ""
+
+    :material-chevron-right-box: [MissingNonRestartableComposable](https://github.com/mrmans0n/compose-rules/blob/main/rules/detekt/src/main/kotlin/io/nlopez/compose/rules/detekt/MissingNonRestartableComposableCheck.kt) detekt
+
+### Do not mark functions as composable when they don't need it
+
+`@Composable` changes where a function can be called from. If a function or property getter does not call composables, read composition locals, read Compose state, or otherwise use composition, it should be a regular Kotlin declaration instead.
+
+```kotlin
+// ❌ This does not use composition, so callers should not need a composable scope.
+@Composable
+fun formatLabel(name: String): String = name.trim()
+
+// ✅ Keep pure helpers as regular Kotlin functions.
+fun formatLabel(name: String): String = name.trim()
+```
+
+Functions that own a composable slot parameter are ignored, because they define a composable API even when the current body does not invoke the slot.
+
+This rule is detekt-only and uses detekt's analysis API.
+
+!!! info ""
+
+    :material-chevron-right-box: [UnnecessaryComposable](https://github.com/mrmans0n/compose-rules/blob/main/rules/detekt/src/main/kotlin/io/nlopez/compose/rules/detekt/UnnecessaryComposableCheck.kt) detekt
+
+### Do not eagerly read rememberUpdatedState in remember
+
+`rememberUpdatedState` keeps a stable state object while updating its value across recompositions. If you read a delegated `rememberUpdatedState(...)` value directly inside a `remember { }`, `rememberSaveable { }`, or `retain { }` initializer, the remembered value captures only the value from the composition that created it. Later source changes update the `rememberUpdatedState`, but they do not re-run the initializer unless the `remember` call is keyed on that source value.
+
+```kotlin
+// ❌ The Action keeps the first onDismiss value.
+@Composable
+fun DialogActions(onDismiss: () -> Unit) {
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+    val dismissAction = remember {
+        Action(onDismiss = latestOnDismiss)
+    }
+}
+
+// ✅ Defer reading the latest value until the callback runs.
+@Composable
+fun DialogActions(onDismiss: () -> Unit) {
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+    val dismissAction = remember {
+        { latestOnDismiss() }
+    }
+}
+
+// ✅ Or key remember when eager recomputation is intended.
+@Composable
+fun DialogActions(onDismiss: () -> Unit) {
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+    val dismissAction = remember(onDismiss) {
+        Action(onDismiss = latestOnDismiss)
+    }
+}
+```
+
+This rule is detekt-only and uses detekt's analysis API.
+
+!!! info ""
+
+    :material-chevron-right-box: [StaleRememberUpdatedStateInRemember](https://github.com/mrmans0n/compose-rules/blob/main/rules/detekt/src/main/kotlin/io/nlopez/compose/rules/detekt/StaleRememberUpdatedStateInRememberCheck.kt) detekt
+
 ### Make dependencies explicit
 
 #### ViewModels
@@ -605,6 +908,27 @@ More info: [Compose Component API Guidelines](https://github.com/androidx/androi
 !!! info ""
 
     :material-chevron-right-box: [compose:modifier-not-used-at-root](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/ModifierNotUsedAtRoot.kt) ktlint :material-chevron-right-box: [ModifierNotUsedAtRoot](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/ModifierNotUsedAtRoot.kt) detekt
+
+### Forward modifiers to every applicable branch
+
+For a root-level `if` or `when`, if one branch forwards the modifier parameter, forward it to every branch whose composable accepts a modifier. Mutually exclusive branches do not reuse the modifier.
+
+```kotlin
+@Composable
+fun Content(loading: Boolean, modifier: Modifier = Modifier) {
+    if (loading) {
+        LoadingContent() // Pass modifier here too, if LoadingContent accepts one.
+    } else {
+        LoadedContent(modifier)
+    }
+}
+```
+
+Calls that do not accept a modifier are exempt.
+
+!!! info ""
+
+    :material-chevron-right-box: [compose:modifier-should-be-forwarded-to-every-branch](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/ModifierShouldBeForwardedToEveryBranch.kt) ktlint :material-chevron-right-box: [ModifierShouldBeForwardedToEveryBranch](https://github.com/mrmans0n/compose-rules/blob/main/rules/detekt/src/main/kotlin/io/nlopez/compose/rules/detekt/ModifierShouldBeForwardedToEveryBranchCheck.kt) detekt
 
 ### Don't re-use modifiers
 
@@ -757,3 +1081,54 @@ By default, this rule requires `Preview` as a suffix. You can change this via th
 !!! info ""
 
     :material-chevron-right-box: [compose:preview-naming](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/PreviewNaming.kt) ktlint :material-chevron-right-box: [PreviewNaming](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/PreviewNaming.kt) detekt
+
+### Avoid deeply nested composables
+
+Deeply nested content emitters inside a single `@Composable` make the function structure hard to scan and reason about. Extract inner sections into private `@Composable` functions so each function stays focused on one layout responsibility.
+
+```kotlin
+// ❌ Too deeply nested
+@Composable
+fun Foo() {
+    Box {
+        Box {
+            Box {
+                Box {
+                    Box {
+                        Text("hello")
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ✅ Inner sections extracted to a private composable
+@Composable
+fun Foo() {
+    Box {
+        Box {
+            Box {
+                Bar()
+            }
+        }
+    }
+}
+
+@Composable
+private fun Bar() {
+    Box {
+        Box {
+            Text("hello")
+        }
+    }
+}
+```
+
+The threshold defaults to `3` (i.e., the deepest nested content emitter in a function may have at most 3 enclosing content emitters). It can be tuned via `composableNestingDepthThreshold` in Detekt or `compose_composable_nesting_depth_threshold` in your `.editorconfig` for ktlint.
+
+Enabling: [ktlint](https://mrmans0n.github.io/compose-rules/ktlint/#enabling-and-configuring-the-nesting-depth-detector), [detekt](https://mrmans0n.github.io/compose-rules/detekt/#enabling-rules)
+
+!!! info ""
+
+    :material-chevron-right-box: [compose:composable-nesting-depth-check](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/ComposableNestingDepth.kt) ktlint :material-chevron-right-box: [ComposableNestingDepth](https://github.com/mrmans0n/compose-rules/blob/main/rules/common/src/main/kotlin/io/nlopez/compose/rules/ComposableNestingDepth.kt) detekt

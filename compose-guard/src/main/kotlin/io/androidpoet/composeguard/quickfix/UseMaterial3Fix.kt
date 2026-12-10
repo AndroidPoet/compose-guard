@@ -36,7 +36,7 @@ public class UseMaterial3Fix : LocalQuickFix, HighPriorityAction {
 
     val factory = KtPsiFactory(project)
     val fqName = org.jetbrains.kotlin.name.FqName(newPath)
-    val importPathNew = org.jetbrains.kotlin.resolve.ImportPath(fqName, import.isAllUnder)
+    val importPathNew = org.jetbrains.kotlin.resolve.ImportPath(fqName, import.isAllUnder, import.aliasName?.let(org.jetbrains.kotlin.name.Name::identifier))
     val newImport = factory.createImportDirective(importPathNew)
 
     import.replace(newImport)
@@ -50,6 +50,7 @@ public class UseMaterial3Fix : LocalQuickFix, HighPriorityAction {
       importPath.startsWith("androidx.compose.material.") -> {
         importPath.replace("androidx.compose.material.", "androidx.compose.material3.")
       }
+      importPath == "androidx.compose.material" -> "androidx.compose.material3"
       else -> null
     }
   }

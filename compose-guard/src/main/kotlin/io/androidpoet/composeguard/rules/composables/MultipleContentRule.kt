@@ -16,6 +16,7 @@
 package io.androidpoet.composeguard.rules.composables
 
 import com.intellij.psi.util.PsiTreeUtil
+import io.androidpoet.composeguard.config.ComposeGuardConfig
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.rules.AnalysisContext
 import io.androidpoet.composeguard.rules.ComposableFunctionRule
@@ -64,7 +65,7 @@ public class MultipleContentRule : ComposableFunctionRule() {
 
     val body = function.bodyBlockExpression ?: return emptyList()
 
-    val topLevelEmissions = emissionsInBlock(body)
+    val topLevelEmissions = emissionsInBlock(body, context.config)
 
     if (topLevelEmissions > 1) {
       return listOf(
@@ -110,40 +111,41 @@ public class MultipleContentRule : ComposableFunctionRule() {
     return emptyList()
   }
 
-  private fun emissionsInBlock(body: KtBlockExpression): Int {
+  private fun emissionsInBlock(body: KtBlockExpression, config: ComposeGuardConfig): Int {
     val statements = PsiTreeUtil.getChildrenOfType(body, KtExpression::class.java) ?: return 0
-    return statements.sumOf { emissionsOf(it) }
+    return statements.sumOf { emissionsOf(it, config) }
   }
 
-  private fun emissionsOf(element: KtExpression): Int = when (element) {
-    is KtCallExpression -> emissionsOfCall(element)
+  private fun emissionsOf(element: KtExpression, config: ComposeGuardConfig): Int = when (element) {
+    is KtCallExpression -> emissionsOfCall(element, config)
     // Only one branch of a conditional runs, so its contribution is the heaviest single branch, not
     // the sum — `if (c) Text() else Text()` is one emission, but an emitter alongside a conditional
     // emitter, or two emitters in one branch, are genuinely multiple top-level emissions.
-    is KtIfExpression -> maxOf(branchEmissions(element.then), branchEmissions(element.`else`))
-    is KtWhenExpression -> element.entries.maxOfOrNull { branchEmissions(it.expression) } ?: 0
+    is KtIfExpression -> maxOf(branchEmissions(element.then, config), branchEmissions(element.`else`, config))
+    is KtWhenExpression -> element.entries.maxOfOrNull { branchEmissions(it.expression, config) } ?: 0
     else -> 0
   }
 
-  private fun branchEmissions(branch: KtExpression?): Int = when (branch) {
+  private fun branchEmissions(branch: KtExpression?, config: ComposeGuardConfig): Int = when (branch) {
     null -> 0
-    is KtBlockExpression -> emissionsInBlock(branch)
-    else -> emissionsOf(branch)
+    is KtBlockExpression -> emissionsInBlock(branch, config)
+    else -> emissionsOf(branch, config)
   }
 
-  private fun emissionsOfCall(call: KtCallExpression): Int {
+  private fun emissionsOfCall(call: KtCallExpression, config: ComposeGuardConfig): Int {
     val callName = call.calleeExpression?.text ?: return 0
 
     if (callName in nonEmittingEffectComposables) return 0
+    if (callName in config.contentEmittersDenylist) return 0
 
     if (callName in transparentComposableWrappers) {
       // Transparent wrappers (CompositionLocalProvider, key) introduce no layout node, so content
       // directly inside them is still top-level emission — see through them rather than ignoring.
       val wrapperBody = call.lambdaArguments.lastOrNull()?.getLambdaExpression()?.bodyExpression
-      return if (wrapperBody != null) emissionsInBlock(wrapperBody) else 0
+      return if (wrapperBody != null) emissionsInBlock(wrapperBody, config) else 0
     }
 
-    if (callName in contentEmitters) return 1
+    if (callName in contentEmitters || callName in config.contentEmitters) return 1
     if (callName.firstOrNull()?.isUpperCase() == true && call.isContentEmittingStatement()) return 1
 
     return 0

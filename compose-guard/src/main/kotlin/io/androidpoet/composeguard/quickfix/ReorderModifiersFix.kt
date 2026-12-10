@@ -26,11 +26,16 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 public class ReorderModifiersFix(
   private val boundReducingModifier: String,
   private val interactionModifier: String,
+  private val moveInteractionAfter: Boolean = false,
 ) : LocalQuickFix, HighPriorityAction {
 
   override fun getFamilyName(): String = "Reorder modifiers"
 
-  override fun getName(): String = "Move '$interactionModifier' before '$boundReducingModifier'"
+  override fun getName(): String = if (moveInteractionAfter) {
+    "Move '$interactionModifier' after '$boundReducingModifier'"
+  } else {
+    "Move '$interactionModifier' before '$boundReducingModifier'"
+  }
 
   override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
     val element = descriptor.psiElement as? KtCallExpression ?: return
@@ -98,29 +103,16 @@ public class ReorderModifiersFix(
   }
 
   private fun reorderModifiers(calls: List<ModifierCallInfo>): List<ModifierCallInfo> {
-    val interactionModifiers = setOf("clickable", "selectable", "toggleable", "combinedClickable")
-    // Must match ModifierOrderRule: `offset` translates without reducing the touch target, so it is
-    // not reordered. Including it here would move an offset the rule never flagged.
-    val boundReducingModifiers = setOf("padding")
-
+    val interactionIndex = calls.indexOfFirst { it.name == interactionModifier }
+    if (interactionIndex < 0) return calls
     val result = calls.toMutableList()
-
-    var modified = true
-    while (modified) {
-      modified = false
-      for (i in 0 until result.size - 1) {
-        val current = result[i]
-        val next = result[i + 1]
-
-        if (current.name in boundReducingModifiers && next.name in interactionModifiers) {
-          result[i] = next
-          result[i + 1] = current
-          modified = true
-          break
-        }
-      }
-    }
-
+    val interaction = result.removeAt(interactionIndex)
+    val anchorIndex = if (moveInteractionAfter) {
+      result.indexOfLast { it.name == boundReducingModifier }.takeIf { it >= 0 }?.plus(1)
+    } else {
+      result.indexOfFirst { it.name == boundReducingModifier }.takeIf { it >= 0 }
+    } ?: return calls
+    result.add(anchorIndex, interaction)
     return result
   }
 

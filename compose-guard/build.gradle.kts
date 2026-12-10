@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
+
 plugins {
   kotlin("jvm")
   id("org.jetbrains.intellij.platform") version "2.10.1"
@@ -25,7 +27,7 @@ kotlin {
 }
 
 group = "io.androidpoet"
-version = "1.2.4"
+version = "1.4.0"
 
 repositories {
   mavenCentral()
@@ -63,7 +65,7 @@ intellijPlatform {
             <br/><br/>
             <b>Features:</b>
             <ul>
-                <li>36 Compose Rules: Naming, modifiers, state, parameters, composables, and stricter checks</li>
+                <li>51 Compose Rules: Naming, modifiers, state, parameters, composables, and stricter checks</li>
                 <li>Real-time Highlighting: See violations as you type</li>
                 <li>Gutter Icons: Visual indicators for composable rule status</li>
                 <li>Inline Hints: Parameter-level rule violation hints</li>
@@ -75,6 +77,33 @@ intellijPlatform {
             Based on <a href="https://mrmans0n.github.io/compose-rules/">Compose Rules</a> documentation.
         """.trimIndent()
     changeNotes = """
+            <b>1.4.0</b>
+            <ul>
+                <li><b>Twelve new rules</b> from Compose Rules 0.6.10 (51 in total): StateParameter, VarsWithoutStateBacking, StaleRememberUpdatedState, ComputedStateNeverEqualPolicy, ComputedStateWrite, ModifierForwardedToEveryBranch, ConditionHoist, InvalidReadOnlyComposable, MissingReadOnlyComposable, UnnecessaryComposable, and the opt-in MissingNonRestartableComposable and UnnecessaryLaunchedEffect.</li>
+                <li><b>One inspection per rule</b>: every rule has its own entry under Settings | Editor | Inspections | ComposeGuard, so severity and scope can be set per rule and shared through inspection profiles. Gutter icons, inlay hints and the project scan follow the profile. The single ComposeGuard inspection is gone; a profile that disabled or scoped it needs the same change on the per-rule entries.</li>
+                <li><b>Import-aware matching</b>: <code>@Composable</code>, <code>Modifier</code>, <code>State</code> and <code>MutableState</code> are matched through the file's imports, so import aliases work and your own same-named classes are no longer flagged.</li>
+                <li><b>New quick fixes</b>: remove <code>neverEqualPolicy()</code>, pass the modifier to a branch, add <code>@ReadOnlyComposable</code> / <code>@NonRestartableComposable</code>, remove an unneeded <code>@Composable</code> or <code>@ReadOnlyComposable</code>.</li>
+                <li><b>.editorconfig</b>: <code>compose_missing_non_restartable_composable_enabled</code> and <code>compose_unnecessary_launched_effect_enabled</code> turn the two new opt-in rules on per project.</li>
+                <li>A one-time notification asks for a Marketplace rating after two weeks of use.</li>
+            </ul>
+            <b>1.3.0</b>
+            <ul>
+                <li><b>Project configuration via .editorconfig</b>: the same <code>compose_*</code> keys as the upstream Compose Rules ktlint ruleset are honoured (allowed composable names, custom content emitters, modifier visibility scope, custom modifier types, treat-as-lambda aliases, ViewModel factories, allowed CompositionLocals, allowed forwarding, allowed Material 2 imports, preview naming strategy, nesting depth, and the disallow/enable switches). Nested files merge up to <code>root = true</code>.</li>
+                <li><b>New opt-in rules</b>: ComposableNestingDepth and CompositionLocalAllowlist.</li>
+                <li><b>Suppress in file</b>: every violation offers a quick fix that adds or extends <code>@file:Suppress(...)</code>.</li>
+                <li><b>Analyze test sources</b> setting to skip test source roots.</li>
+                <li><b>Report export</b>: save a project scan as JSON or SARIF from the tool window.</li>
+            </ul>
+            <b>1.2.5</b>
+            <ul>
+                <li><b>Fixed #1 (TrailingLambda)</b>: a trailing event handler such as <code>onClick: () -> Unit</code> is now reported on any content-emitting composable with a <code>modifier</code>, not only on composables that also declare a <code>@Composable</code> slot.</li>
+                <li><b>Single analysis pipeline</b>: the inspection, gutter icons, inlay hints and the statistics scan share one cached analyzer. The duplicate annotator is gone, so violations no longer appear twice, and nested composables are reported once.</li>
+                <li><b>Suppression</b>: <code>@Suppress(names = [...])</code>, <code>@Suppress("ALL")</code>, class-level <code>@Suppress</code> and multi-id <code>// noinspection</code> comments are honoured. The built-in Lint suppressor also covers UnrememberedMutableState, AutoboxingStateCreation, FrequentlyChangedStateReadInComposition, UnnecessaryComposedModifier and ComposableLambdaParameterPosition.</li>
+                <li><b>Rule fixes</b>: expression-bodied composables count as Unit-returning; EventParameterNaming handles irregular participles and silent-e verbs; CompositionLocalNaming suggests a capitalised name; ParameterOrdering accepts a required trailing lambda; ModifierOrder flags <code>clickable</code> before <code>clip</code>/shaped <code>background</code>; DeferStateReads only reports eager reads in non-lambda modifiers; RememberState accepts every <code>remember*</code> wrapper; TypeSpecificState skips nullable state; HoistState skips per-item state inside <code>items { }</code>; ContentSlotReused reports per-branch invocation; Material2Usage flags star imports and reports once per file; plus fixes in ExplicitDependencies, ViewModelForwarding, ModifierTopMost, ModifierNaming, ModifierDefaultValue, AvoidComposed, DerivedStateOfCandidate, ComponentDefaultsVisibility, UnstableCollections, LazyListContentType, LazyListMissingKey and EffectKeys.</li>
+                <li><b>Quick fixes</b>: reorder/move-to-trailing fixes name arguments at call sites first; rename-parameter updates every reference; move-modifier-to-root merges with an existing root modifier; add-modifier-parameter, add-explicit-parameter, add-key, add-contentType, use-lambda-modifier, use-Material3 (keeps aliases) and the Suppress fix were corrected.</li>
+                <li><b>Settings</b>: rules are listed from the registry, so DeferStateReads and ComponentDefaultsVisibility can be toggled. Rule errors are logged instead of swallowed.</li>
+                <li><b>Docs</b>: suppression ids and per-rule severities corrected.</li>
+            </ul>
             <b>1.2.4</b>
             <ul>
                 <li><b>More False-Positive Fixes (second pass)</b>:</li>
@@ -207,7 +236,8 @@ intellijPlatform {
 
   pluginVerification {
     ides {
-      recommended()
+      create(IntelliJPlatformType.IntellijIdeaCommunity, "2024.2.6")
+      create(IntelliJPlatformType.IntellijIdea, "2026.1.5")
     }
   }
 

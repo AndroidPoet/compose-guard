@@ -29,7 +29,9 @@ public class AddLocalPrefixFix(
 
   override fun getFamilyName(): String = "Add Local prefix"
 
-  override fun getName(): String = "Rename to 'Local$currentName'"
+  private val newName: String = "Local" + currentName.replaceFirstChar { it.uppercase() }
+
+  override fun getName(): String = "Rename to '$newName'"
 
   override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
     val property = descriptor.psiElement as? KtProperty
@@ -37,7 +39,6 @@ public class AddLocalPrefixFix(
       ?: return
 
     val nameIdentifier = property.nameIdentifier ?: return
-    val newName = "Local$currentName"
 
     // Rename references too, not just the declaration — otherwise every read of the
     // CompositionLocal would dangle. Search before renaming the declaration; resolution-based

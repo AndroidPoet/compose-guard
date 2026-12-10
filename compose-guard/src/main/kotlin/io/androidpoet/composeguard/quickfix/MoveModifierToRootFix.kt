@@ -33,7 +33,7 @@ public class MoveModifierToRootFix(
     "Box", "Column", "Row", "Surface", "Card", "Scaffold",
     "LazyColumn", "LazyRow", "LazyVerticalGrid", "LazyHorizontalGrid",
     "ConstraintLayout", "FlowRow", "FlowColumn", "BoxWithConstraints",
-    "AlertDialog", "Dialog", "ModalBottomSheet", "BottomSheet",
+    "AlertDialog", "ModalBottomSheet", "BottomSheet",
     "NavigationRail", "NavigationBar", "TopAppBar", "BottomAppBar",
   )
 
@@ -84,12 +84,11 @@ public class MoveModifierToRootFix(
     val callName = call.calleeExpression?.text ?: return
     val existingArgs = call.valueArgumentList
     val lambdaArg = call.lambdaArguments.firstOrNull()
-
-    val hasModifier = existingArgs?.arguments?.any {
-      it.getArgumentName()?.asName?.asString() == "modifier"
-    } == true
-
-    if (hasModifier) {
+    val existingModifier = existingArgs?.arguments?.firstOrNull { it.isModifierArgument() }
+    if (existingModifier != null) {
+      val existingText = existingModifier.getArgumentExpression()?.text ?: return
+      val merged = factory.createExpression("$modifierExpr.then($existingText)")
+      existingModifier.getArgumentExpression()?.replace(merged)
       return
     }
 
@@ -109,6 +108,13 @@ public class MoveModifierToRootFix(
 
     val newCall = factory.createExpression(newCallText)
     call.replace(newCall)
+  }
+
+  private fun KtValueArgument.isModifierArgument(): Boolean {
+    val argName = getArgumentName()?.asName?.asString()
+    if (argName != null) return argName == "modifier"
+    val text = getArgumentExpression()?.text?.replace(Regex("\\s+"), "") ?: return false
+    return text == "Modifier" || text.startsWith("Modifier.") || text == modifierName || text.startsWith("$modifierName.")
   }
 
   private fun removeModifierFromCall(call: KtCallExpression, modifierArg: KtValueArgument, factory: KtPsiFactory) {

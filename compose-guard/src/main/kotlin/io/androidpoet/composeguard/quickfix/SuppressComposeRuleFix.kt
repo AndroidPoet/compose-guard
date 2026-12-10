@@ -20,8 +20,8 @@ import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
-import org.jetbrains.kotlin.psi.KtAnnotated
-import org.jetbrains.kotlin.psi.KtElement
+import org.jetbrains.kotlin.psi.KtClassOrObject
+import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
@@ -38,14 +38,8 @@ public class SuppressComposeRuleFix(
     val psiElement = descriptor.psiElement ?: return
     val element = findAnnotatableElement(psiElement) ?: return
 
-    val existingSuppress = when (element) {
-      is KtNamedFunction -> element.annotationEntries.find {
-        it.shortName?.asString() == "Suppress"
-      }
-      is KtProperty -> element.annotationEntries.find {
-        it.shortName?.asString() == "Suppress"
-      }
-      else -> null
+    val existingSuppress = element.annotationEntries.find {
+      it.shortName?.asString() == "Suppress"
     }
 
     val factory = KtPsiFactory(project)
@@ -53,44 +47,38 @@ public class SuppressComposeRuleFix(
     if (existingSuppress != null) {
       addToExistingSuppress(factory, existingSuppress)
     } else {
-      addNewSuppressAnnotation(factory, element as KtAnnotated)
+      addNewSuppressAnnotation(factory, element)
     }
   }
 
-  private fun findAnnotatableElement(element: PsiElement): KtElement? {
+  private fun findAnnotatableElement(element: PsiElement): KtDeclaration? {
     var current: PsiElement? = element
     while (current != null) {
       when (current) {
         is KtNamedFunction -> return current
         is KtProperty -> return current
+        is KtClassOrObject -> return current
       }
       current = current.parent
     }
     return null
   }
 
-  private fun addNewSuppressAnnotation(factory: KtPsiFactory, element: KtAnnotated) {
-    val annotation = factory.createAnnotationEntry("@Suppress(\"$ruleId\")")
-
-    when (element) {
-      is KtNamedFunction -> {
-        val modifierList = element.modifierList
-        if (modifierList != null) {
-          modifierList.addBefore(annotation, modifierList.firstChild)
-        } else {
-          val newModifierList = factory.createModifierList("@Suppress(\"$ruleId\")")
-          element.addBefore(newModifierList, element.funKeyword)
-        }
-      }
-      is KtProperty -> {
-        val modifierList = element.modifierList
-        if (modifierList != null) {
-          modifierList.addBefore(annotation, modifierList.firstChild)
-        } else {
-          element.addBefore(annotation, element.firstChild)
-        }
-      }
+  private fun addNewSuppressAnnotation(factory: KtPsiFactory, element: KtDeclaration) {
+    val modifierList = element.modifierList
+    if (modifierList != null) {
+      val annotation = factory.createAnnotationEntry("@Suppress(\"$ruleId\")")
+      modifierList.addBefore(annotation, modifierList.firstChild)
+      return
     }
+    val newModifierList = factory.createModifierList("@Suppress(\"$ruleId\")")
+    val anchor = when (element) {
+      is KtNamedFunction -> element.funKeyword
+      is KtProperty -> element.valOrVarKeyword
+      is KtClassOrObject -> element.getDeclarationKeyword()
+      else -> null
+    } ?: element.firstChild
+    element.addBefore(newModifierList, anchor)
   }
 
   private fun addToExistingSuppress(

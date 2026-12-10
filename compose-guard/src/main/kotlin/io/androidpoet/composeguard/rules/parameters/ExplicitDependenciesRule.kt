@@ -15,7 +15,9 @@
  */
 package io.androidpoet.composeguard.rules.parameters
 
+import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
+import io.androidpoet.composeguard.config.matchesIdentifier
 import io.androidpoet.composeguard.quickfix.AddExplicitParameterFix
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.rules.AnalysisContext
@@ -27,6 +29,8 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtParenthesizedExpression
+import org.jetbrains.kotlin.psi.KtProperty
 
 public class ExplicitDependenciesRule : ComposableFunctionRule() {
   override val id: String = "ExplicitDependencies"
@@ -112,8 +116,10 @@ public class ExplicitDependenciesRule : ComposableFunctionRule() {
     for (call in calls) {
       val calleeName = call.calleeExpression?.text ?: continue
 
-      if (calleeName in viewModelFactories) {
+      if (calleeName in viewModelFactories || calleeName in context.config.viewModelFactories) {
         if (call.valueArguments.isNotEmpty()) continue
+        if (!call.isPropertyInitializer()) continue
+        if (isInNavigationContext(call)) continue
 
         val viewModelType = extractViewModelType(call)
         val quickFixes = if (viewModelType != null) {
@@ -167,6 +173,7 @@ public class ExplicitDependenciesRule : ComposableFunctionRule() {
       val localName = dotExpr.receiverExpression.text
       if (!localName.startsWith("Local")) continue
       if (localName in frameworkCompositionLocals) continue
+      if (context.config.allowedCompositionLocals.matchesIdentifier(localName)) continue
 
       val paramType = inferParameterType(localName)
       violations.add(
@@ -202,8 +209,16 @@ public class ExplicitDependenciesRule : ComposableFunctionRule() {
     return violations
   }
 
-  private fun isInNavigationContext(function: KtNamedFunction): Boolean {
-    var parent = function.parent
+  private fun KtCallExpression.isPropertyInitializer(): Boolean {
+    var expr: PsiElement = this
+    while (expr.parent is KtDotQualifiedExpression || expr.parent is KtParenthesizedExpression) {
+      expr = expr.parent
+    }
+    return expr.parent is KtProperty
+  }
+
+  private fun isInNavigationContext(element: PsiElement): Boolean {
+    var parent = element.parent
     while (parent != null) {
       if (parent is KtCallExpression) {
         val callName = parent.calleeExpression?.text

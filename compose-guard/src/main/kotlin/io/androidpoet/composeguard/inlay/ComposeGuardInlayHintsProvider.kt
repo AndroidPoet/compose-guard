@@ -30,14 +30,13 @@ import com.intellij.psi.PsiFile
 import com.intellij.ui.JBColor
 import com.intellij.util.ui.ColorIcon
 import com.intellij.util.ui.JBUI
+import io.androidpoet.composeguard.inspection.isEnabledInProfile
 import io.androidpoet.composeguard.rules.AnalysisContext
-import io.androidpoet.composeguard.rules.ComposeRuleRegistry
+import io.androidpoet.composeguard.rules.ComposeGuardAnalyzer
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleSeverity
 import io.androidpoet.composeguard.rules.isComposable
-import io.androidpoet.composeguard.rules.isSuppressed
 import io.androidpoet.composeguard.settings.ComposeGuardSettingsState
-import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import java.awt.Color
 import javax.swing.JComponent
@@ -93,9 +92,7 @@ public class ComposeGuardInlayHintsProvider :
           return true
         }
 
-        val ktFile = element.containingFile as? KtFile ?: return true
-        val context = AnalysisContext(ktFile, isOnTheFly = true)
-        val violations = collectUnsuppressedViolations(element, context)
+        val violations = ComposeGuardAnalyzer.functionViolations(element).filter { it.isEnabledInProfile() }
 
         if (violations.isEmpty()) {
           return true
@@ -210,20 +207,4 @@ public class ComposeGuardInlayHintsProvider :
 internal fun collectUnsuppressedViolations(
   function: KtNamedFunction,
   context: AnalysisContext,
-): List<ComposeRuleViolation> {
-  val enabledRules = ComposeRuleRegistry.getEnabledRules()
-  val allViolations = mutableListOf<ComposeRuleViolation>()
-
-  for (rule in enabledRules) {
-    try {
-      val violations = rule.analyzeFunction(function, context)
-      for (violation in violations) {
-        if (isSuppressed(violation.element, rule.id)) continue
-        allViolations.add(violation)
-      }
-    } catch (e: Exception) {
-    }
-  }
-
-  return allViolations
-}
+): List<ComposeRuleViolation> = ComposeGuardAnalyzer.analyzeFunction(function, context)

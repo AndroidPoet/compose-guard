@@ -22,7 +22,7 @@ import io.androidpoet.composeguard.rules.ComposableFunctionRule
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
-import io.androidpoet.composeguard.rules.getModifierParameter
+import io.androidpoet.composeguard.rules.isModifierType
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
@@ -51,34 +51,30 @@ public class ModifierDefaultValueRule : ComposableFunctionRule() {
     // Overrides and abstract/open declarations cannot legally add a default value to an
     // inherited parameter, so flagging them produces a quick fix that won't compile.
     if (function.hasModifier(KtTokens.OVERRIDE_KEYWORD) ||
-      function.hasModifier(KtTokens.ABSTRACT_KEYWORD)
+      function.hasModifier(KtTokens.ABSTRACT_KEYWORD) ||
+      function.hasModifier(KtTokens.ACTUAL_KEYWORD)
     ) {
       return emptyList()
     }
 
-    val modifierParam = function.getModifierParameter() ?: return emptyList()
+    return function.valueParameters
+      .filter { it.isModifierType(context.config) && it.defaultValue == null }
+      .map { modifierParam ->
+        createViolation(
+          element = modifierParam.nameIdentifier ?: modifierParam,
+          message = "Modifier parameter should have default value '= Modifier'",
+          tooltip = """
+            The modifier parameter should have a default value to make it optional.
+            This allows callers to omit the modifier in common cases.
 
-    val defaultValue = modifierParam.defaultValue
-    if (defaultValue != null) {
-      return emptyList()
-    }
-
-    return listOf(
-      createViolation(
-        element = modifierParam.nameIdentifier ?: modifierParam,
-        message = "Modifier parameter should have default value '= Modifier'",
-        tooltip = """
-          The modifier parameter should have a default value to make it optional.
-          This allows callers to omit the modifier in common cases.
-
-          Change: modifier: Modifier
-          To: modifier: Modifier = Modifier
-        """.trimIndent(),
-        quickFixes = listOf(
-          AddModifierDefaultValueFix(),
-          SuppressComposeRuleFix(id),
-        ),
-      ),
-    )
+            Change: ${modifierParam.name}: Modifier
+            To: ${modifierParam.name}: Modifier = Modifier
+          """.trimIndent(),
+          quickFixes = listOf(
+            AddModifierDefaultValueFix(),
+            SuppressComposeRuleFix(id),
+          ),
+        )
+      }
   }
 }

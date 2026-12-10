@@ -137,6 +137,38 @@ class DeadRuleSweepTest : BasePlatformTestCase() {
 
     @Composable fun DefaultsComponent() { }
     private object DefaultsComponentDefaults { val color = 0 }
+
+    @Composable fun StateParam(count: State<Int>) { }
+
+    @Composable fun UnbackedVar() { var count = 0 }
+
+    @Composable fun StaleRead(onDone: () -> Unit) {
+      val latest by rememberUpdatedState(onDone)
+      val action = remember { Holder(latest) }
+    }
+
+    val neverEqual = computedStateOf(neverEqualPolicy()) { 1 }
+
+    @Composable fun ComputedWrite() {
+      var hits by remember { mutableIntStateOf(0) }
+      val shown = computedStateOf { hits++; 1 }
+    }
+
+    @Composable fun Loading(modifier: Modifier = Modifier) { }
+    @Composable fun Loaded(modifier: Modifier = Modifier) { }
+    @Composable fun Branches(loading: Boolean, modifier: Modifier = Modifier) {
+      if (loading) { Loading() } else { Loaded(modifier) }
+    }
+
+    @Composable fun HoistCondition(show: Boolean) { Column { if (show) { Text("x") } } }
+
+    annotation class ReadOnlyComposable
+    @ReadOnlyComposable @Composable fun NotReadOnly() { Loading() }
+    @ReadOnlyComposable @Composable fun readDensity(): Int = 1
+    @Composable fun couldBeReadOnly(): Int = readDensity()
+
+    fun plain(name: String): String = name
+    @Composable fun formatLabel(name: String): String = plain(name)
   """.trimIndent()
 
   fun test_sweep() {
@@ -155,6 +187,7 @@ class DeadRuleSweepTest : BasePlatformTestCase() {
       for (fn in fns) count += rule.analyzeFunction(fn, ctx).size
       for (p in props) count += rule.analyzeProperty(p, ctx).size
       for (c in classes) count += rule.analyzeClass(c, ctx).size
+      count += rule.analyzeElement(file, ctx).size
       for (e in elements) count += rule.analyzeElement(e, ctx).size
       if (count == 0) zeros.add(rule.id)
       report.append(String.format("%-28s %s%n", rule.id, if (count == 0) "*** ZERO ***" else count.toString()))

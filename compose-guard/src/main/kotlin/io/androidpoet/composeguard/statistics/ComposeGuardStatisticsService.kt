@@ -19,24 +19,24 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.TestSourcesFilter
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
+import io.androidpoet.composeguard.inspection.isEnabledInProfile
 import io.androidpoet.composeguard.rules.AnalysisContext
-import io.androidpoet.composeguard.rules.AnnotationClassRule
-import io.androidpoet.composeguard.rules.AnyFunctionRule
-import io.androidpoet.composeguard.rules.ComposeRuleRegistry
+import io.androidpoet.composeguard.rules.ComposeGuardAnalyzer
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
-import io.androidpoet.composeguard.rules.isComposable
-import io.androidpoet.composeguard.rules.isCompositionLocal
-import io.androidpoet.composeguard.rules.isSuppressed
+import io.androidpoet.composeguard.settings.ComposeGuardSettingsState
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
@@ -44,13 +44,17 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Service(Service.Level.PROJECT)
 public class ComposeGuardStatisticsService(private val project: Project) {
 
+  private val log = logger<ComposeGuardStatisticsService>()
+
+  @Volatile
   private var currentStatistics: ProjectStatistics = ProjectStatistics.empty()
   private val listeners = CopyOnWriteArrayList<StatisticsListener>()
-  private var isScanning = false
+  private val scanning = AtomicBoolean(false)
 
   public fun interface StatisticsListener {
     public fun onStatisticsUpdated(statistics: ProjectStatistics)
@@ -66,12 +70,11 @@ public class ComposeGuardStatisticsService(private val project: Project) {
 
   public fun getCurrentStatistics(): ProjectStatistics = currentStatistics
 
-  public fun isScanning(): Boolean = isScanning
+  public fun isScanning(): Boolean = scanning.get()
 
   public fun scanProject(onComplete: (() -> Unit)? = null) {
-    if (isScanning) return
+    if (!scanning.compareAndSet(false, true)) return
 
-    isScanning = true
     notifyListeners(currentStatistics.copy())
 
     ProgressManager.getInstance().run(object : Task.Backgroundable(project, "Scanning Compose Files", true) {
@@ -89,6 +92,7 @@ public class ComposeGuardStatisticsService(private val project: Project) {
           }
 
           val totalFiles = kotlinFiles.size
+          val analyzeTestSources = ComposeGuardSettingsState.getInstance().analyzeTestSources
           var processedFiles = 0
 
           for (virtualFile in kotlinFiles) {
@@ -98,6 +102,7 @@ public class ComposeGuardStatisticsService(private val project: Project) {
             indicator.text2 = "Analyzing: ${virtualFile.name}"
 
             ReadAction.run<Throwable> {
+              if (!analyzeTestSources && TestSourcesFilter.isTestSources(virtualFile, project)) return@run
               val psiFile = PsiManager.getInstance(project).findFile(virtualFile)
               if (psiFile is KtFile) {
                 val fileViolations = analyzeFile(psiFile)
@@ -114,10 +119,13 @@ public class ComposeGuardStatisticsService(private val project: Project) {
           val scanDuration = System.currentTimeMillis() - startTime
           currentStatistics =
             buildStatistics(violations, filesAnalyzed.size, totalFiles, scanDuration)
+        } catch (e: ProcessCanceledException) {
+          throw e
         } catch (e: Exception) {
+          log.warn("ComposeGuard project scan failed", e)
           currentStatistics = ProjectStatistics.empty()
         } finally {
-          isScanning = false
+          scanning.set(false)
         }
       }
 
@@ -127,7 +135,7 @@ public class ComposeGuardStatisticsService(private val project: Project) {
       }
 
       override fun onCancel() {
-        isScanning = false
+        scanning.set(false)
         notifyListeners(currentStatistics)
       }
     })
@@ -136,79 +144,30 @@ public class ComposeGuardStatisticsService(private val project: Project) {
   private fun analyzeFile(file: KtFile): List<ViolationInfo> {
     val violations = mutableListOf<ViolationInfo>()
     val context = AnalysisContext(file, isOnTheFly = false)
-    val enabledRules = ComposeRuleRegistry.getEnabledRules()
 
-    if (enabledRules.isEmpty()) {
-      return emptyList()
+    fun record(violation: ComposeRuleViolation) {
+      if (violation.isEnabledInProfile()) violations.add(createViolationInfo(violation, file))
     }
 
     file.accept(object : KtTreeVisitorVoid() {
+      override fun visitKtFile(file: KtFile) {
+        super.visitKtFile(file)
+        ComposeGuardAnalyzer.analyzeFile(file, context).forEach(::record)
+      }
+
       override fun visitNamedFunction(function: KtNamedFunction) {
         super.visitNamedFunction(function)
-
-        val isComposable = function.isComposable()
-
-        for (rule in enabledRules) {
-          try {
-            val shouldRun = when {
-              rule is AnyFunctionRule && !rule.requiresComposable -> true
-              isComposable -> true
-              else -> false
-            }
-
-            if (!shouldRun) continue
-
-            val ruleViolations = rule.analyzeFunction(function, context)
-            for (violation in ruleViolations) {
-              if (isSuppressed(violation.element, rule.id)) continue
-
-              violations.add(createViolationInfo(violation, file))
-            }
-          } catch (e: Exception) {
-          }
-        }
+        ComposeGuardAnalyzer.analyzeFunction(function, context).forEach(::record)
       }
 
       override fun visitProperty(property: KtProperty) {
         super.visitProperty(property)
-
-        if (!property.isCompositionLocal()) {
-          return
-        }
-
-        for (rule in enabledRules) {
-          try {
-            val ruleViolations = rule.analyzeProperty(property, context)
-            for (violation in ruleViolations) {
-              if (isSuppressed(violation.element, rule.id)) continue
-
-              violations.add(createViolationInfo(violation, file))
-            }
-          } catch (e: Exception) {
-          }
-        }
+        ComposeGuardAnalyzer.analyzeProperty(property, context).forEach(::record)
       }
 
       override fun visitClass(klass: KtClass) {
         super.visitClass(klass)
-
-        if (!klass.isAnnotation()) {
-          return
-        }
-
-        for (rule in enabledRules) {
-          try {
-            if (rule !is AnnotationClassRule) continue
-
-            val ruleViolations = rule.analyzeClass(klass, context)
-            for (violation in ruleViolations) {
-              if (isSuppressed(violation.element, rule.id)) continue
-
-              violations.add(createViolationInfo(violation, file))
-            }
-          } catch (e: Exception) {
-          }
-        }
+        ComposeGuardAnalyzer.analyzeClass(klass, context).forEach(::record)
       }
     })
 

@@ -46,7 +46,7 @@ public class UseImmutableCollectionFix(
     // typeRef.containingKtFile throws "KtElement not inside KtFile".
     val file = typeRef.containingKtFile
 
-    typeRef.replace(newTypeRef.typeElement!!)
+    typeRef.replace(newTypeRef)
 
     addImportIfNeeded(project, file)
   }

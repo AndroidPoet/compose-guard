@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <b>Catch Jetpack Compose mistakes as you type</b> — 37 best-practice rules from the
+  <b>Catch Jetpack Compose mistakes as you type</b> — 51 best-practice rules from the
   <a href="https://mrmans0n.github.io/compose-rules/">Compose Rules</a> guidelines, surfaced live in
   Android Studio &amp; IntelliJ IDEA with inline highlights, gutter icons, and one-click fixes.
 </p>
@@ -44,6 +44,7 @@ while the code is still fresh instead of discovering them in a build log or a co
 
 - [Features](#features)
 - [Installation](#installation)
+- [For Coding Agents](#for-coding-agents)
 - [Quick Start](#quick-start)
 - [Suppressing Rules](#suppressing-rules)
 - [Rule Reference](#rule-reference)
@@ -63,7 +64,7 @@ while the code is still fresh instead of discovering them in a build log or a co
 - **Hover tooltips** — every violation explains the problem, the reasoning, and the fix.
 - **Quick fixes** — rename, add a `modifier` parameter, wrap in `remember`, switch to a type-specific
   state, make a preview private, swap to an immutable collection, and more.
-- **37 rules across 6 categories** — see the full [Rule Reference](#rule-reference).
+- **51 rules across 6 categories** — see the full [Rule Reference](#rule-reference).
 
 ## Installation
 
@@ -75,6 +76,35 @@ while the code is still fresh instead of discovering them in a build log or a co
 4. Click **Install** and restart when prompted.
 
 Or install directly from the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/29308-composeguard).
+
+## For Coding Agents
+
+Coding agents work in a terminal, so they never see IDE inspections. The `composeguard` CLI (Rust,
+in [`cli/`](cli)) brings the rules to them. Each finding says what is wrong and gives the exact fix.
+It checks one file in about 15 ms.
+
+```bash
+cargo install --git https://github.com/AndroidPoet/compose-guard composeguard
+
+composeguard check app/src            # exit 1 when violations are found
+composeguard check --format json app/src
+composeguard explain remember-missing  # the rule with an avoid/prefer example
+```
+
+**Claude Code plugin.** After every edit to a `.kt` file, the plugin checks the composables the agent
+just touched and sends the violations back to the agent so it fixes them on the spot. It ignores
+pre-existing violations elsewhere in the file. If the CLI is not installed, the plugin does nothing.
+
+```
+/plugin marketplace add AndroidPoet/compose-guard
+/plugin install composeguard@compose-guard
+```
+
+The CLI implements 29 rules, covering parameters and their order, state, effects, content slots,
+modifiers and naming. Run `composeguard explain` for the list. It works from syntax alone, so the
+rules that need type information or project configuration are not in it yet: the opt-in rules
+(Material 2, unstable collections, preview naming, nesting depth, the CompositionLocal allowlist) and
+forwarding a modifier to every branch.
 
 ## Quick Start
 
@@ -128,7 +158,7 @@ use [Configuration](#configuration).
 
 ## Rule Reference
 
-ComposeGuard ships **37 rules** based on the [Compose Rules](https://mrmans0n.github.io/compose-rules/)
+ComposeGuard ships **51 rules** based on the [Compose Rules](https://mrmans0n.github.io/compose-rules/)
 guidelines. Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · 🔵 Info.
 
 ### Naming
@@ -153,6 +183,7 @@ guidelines. Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · �
 | `ModifierReuse` | The same modifier isn't applied to multiple live nodes | 🟠 |
 | `ModifierOrder` | Modifier chain order is intentional (e.g. `padding` before `clickable`) | 🟠 |
 | `AvoidComposed` | Prefer `Modifier.Node` over the deprecated `composed { }` factory | 🟠 |
+| `ModifierForwardedToEveryBranch` | When one branch of a root `if`/`when` forwards the modifier, every branch does | 🟠 |
 
 ### State
 
@@ -165,6 +196,11 @@ guidelines. Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · �
 | `DeferStateReads` | Fast-changing state reads are deferred to lambda modifiers | 🟠 |
 | `HoistState` | State is hoisted to the appropriate level | 🔵 |
 | `MutableStateParameter` | Pass `value` + callback instead of a `MutableState` parameter | 🟠 |
+| `StateParameter` | Pass the value instead of a `State<T>` parameter | 🟠 |
+| `VarsWithoutStateBacking` | Local `var`s in a composable are backed by snapshot state | 🟠 |
+| `StaleRememberUpdatedState` | A `rememberUpdatedState` value isn't read eagerly inside `remember { }` | 🟠 |
+| `ComputedStateNeverEqualPolicy` | `computedStateOf` isn't given `neverEqualPolicy()` | 🟠 |
+| `ComputedStateWrite` | The `computedStateOf` calculation doesn't write to state | 🟠 |
 
 ### Parameters
 
@@ -188,17 +224,29 @@ guidelines. Severity legend: 🔴 Error · 🟠 Warning · ⚪ Weak warning · �
 | `MovableContent` | `movableContentOf` is remembered | 🔴 |
 | `PreviewVisibility` | `@Preview` composables are `private` | 🟠 |
 | `ComponentDefaultsVisibility` | A `<Component>Defaults` object matches its composable's visibility | 🟠 |
-| `LazyListMissingKey` | Lazy list items provide a stable `key` | 🟠 |
+| `LazyListMissingKey` | Lazy list items provide a stable `key` | 🔵 |
+| `ComposableNestingDepth` | Composables are not nested deeper than the configured limit (opt-in) | ⚪ |
 | `LazyListContentType` | Heterogeneous lazy lists set a `contentType` | 🔵 |
+| `ConditionHoist` | A layout isn't emitted only to wrap one conditional child | ⚪ |
+| `InvalidReadOnlyComposable` | `@ReadOnlyComposable` functions only call read-only composables | 🟠 |
+| `MissingReadOnlyComposable` | Composables that only read composition data are `@ReadOnlyComposable` | ⚪ |
+| `UnnecessaryComposable` | Functions that don't use composition aren't `@Composable` | ⚪ |
+| `MissingNonRestartableComposable` | Pass-through wrappers are `@NonRestartableComposable` (opt-in) | ⚪ |
+| `UnnecessaryLaunchedEffect` | A `LaunchedEffect` that never suspends becomes a keyed `SideEffect` (opt-in, needs Compose Runtime 1.12+) | ⚪ |
 
 ### Stricter
 
 | Rule id | Checks | Severity |
 |---------|--------|:--------:|
 | `UnstableCollections` | Prefer `ImmutableList` / `PersistentList` over `List`, `Set`, `Map` | 🟠 |
+| `CompositionLocalAllowlist` | Custom CompositionLocals are declared only when allowlisted (opt-in) | 🟠 |
 | `Material2Usage` | Migrate `androidx.compose.material` (M2) imports to Material 3 | 🔵 |
 
 > Suppress any rule with `@Suppress("<RuleId>")`, or toggle it in **Settings → Tools → ComposeGuard**.
+>
+> Every rule is also its own inspection under **Settings → Editor → Inspections → ComposeGuard**, where you can
+> change its severity, limit it to a scope, or switch it off in a shared inspection profile. The severities above
+> are the defaults.
 
 ## Statistics Dashboard
 
@@ -208,12 +256,13 @@ ComposeGuard includes a tool window that tracks rule violations across your proj
   <img src="art/dashboard.png" alt="ComposeGuard Statistics Dashboard"/>
 </p>
 
-- **Real-time statistics** — violation counts update as you code.
+- **On-demand project scan** — press **Scan Project** to count violations across every Kotlin file.
 - **Category breakdown** — see violations grouped by rule category.
 - **Rule-level details** — drill into specific rules.
 - **Project overview** — track overall code-quality trends.
+- **Export** — save the last scan as JSON or SARIF for CI dashboards and code-scanning tools.
 
-Open it from **View** → **Tool Windows** → **ComposeGuard Statistics**.
+Open it from **View** → **Tool Windows** → **ComposeGuard**, or click a ComposeGuard gutter icon.
 
 ## Configuration
 
@@ -223,9 +272,45 @@ Configure ComposeGuard at **Settings** → **Tools** → **ComposeGuard**.
   <img src="art/disablerules.png" alt="ComposeGuard Settings - Disable Rules"/>
 </p>
 
-- **Enable ComposeGuard** — master toggle for the whole plugin.
+- **Enable All Rules** — master switch that selects or clears every rule at once.
 - **Display options** — toggle gutter icons and inlay hints.
 - **Rule configuration** — enable/disable individual rules or entire categories.
+- **Analyze test sources** — uncheck to leave test source roots alone.
+
+### Project configuration (`.editorconfig`)
+
+ComposeGuard reads the same `compose_*` keys that the upstream [Compose Rules](https://mrmans0n.github.io/compose-rules/) ktlint ruleset uses, so a team can commit one `.editorconfig` and share it between the IDE plugin and CI. Keys are read from the nearest `.editorconfig` (walking up to the one marked `root = true`) in any section that applies to Kotlin files, for example `[*.{kt,kts}]`. Lists are comma-separated; entries containing regex metacharacters are treated as regular expressions.
+
+| Key | Affects | Meaning |
+|-----|---------|---------|
+| `compose_allowed_composable_function_names` | ComposableNaming | Names (or regexes) exempt from the PascalCase/camelCase check |
+| `compose_content_emitters` | ContentEmission, MultipleContentEmitters, ModifierRequired, TrailingLambda | Extra composables that count as emitting UI |
+| `compose_content_emitters_denylist` | same as above | Composables that must never count as emitting UI |
+| `compose_check_modifiers_for_visibility` | ModifierRequired | `only_public` (default), `public_and_internal`, or `all` |
+| `compose_modifier_missing_ignore_annotated` | ModifierRequired | Annotation names whose composables are skipped |
+| `compose_custom_modifiers` | ModifierRequired, ModifierNaming, ModifierDefaultValue, ParameterOrdering, TrailingLambda | Extra types treated as `Modifier` (e.g. `GlanceModifier`) |
+| `compose_treat_as_lambda` | ParameterOrdering, TrailingLambda | Type aliases treated as plain lambdas |
+| `compose_treat_as_composable_lambda` | ParameterOrdering, TrailingLambda | Type aliases treated as `@Composable` content slots |
+| `compose_view_model_factories` | ExplicitDependencies | Extra ViewModel factory functions |
+| `compose_allowed_composition_locals` | ExplicitDependencies, CompositionLocalAllowlist | CompositionLocals that may be read or declared |
+| `compose_allowed_state_holder_names` | ViewModelForwarding | Type name regexes that are not treated as forwarded ViewModels |
+| `compose_allowed_forwarding` | ViewModelForwarding | Composables a ViewModel may be forwarded to |
+| `compose_allowed_forwarding_of_types` | ViewModelForwarding | ViewModel types that may be forwarded |
+| `compose_allowed_from_m2` | Material2Usage | Material 2 imports (or package prefixes) that are allowed |
+| `compose_allowed_lambda_parameter_names` | EventParameterNaming | Event parameter names exempt from the present-tense check |
+| `compose_preview_naming_strategy` | PreviewNaming | `anywhere` (default), `suffix`, or `prefix` |
+| `compose_composable_nesting_depth_threshold` | ComposableNestingDepth | Maximum nesting depth (default 3) |
+| `compose_disallow_material2`, `compose_disallow_unstable_collections`, `compose_preview_naming_enabled`, `compose_composable_nesting_depth_enabled`, `compose_missing_non_restartable_composable_enabled`, `compose_unnecessary_launched_effect_enabled` | rule enablement | `true` turns the rule on for this project regardless of IDE settings |
+
+```ini
+root = true
+
+[*.{kt,kts}]
+compose_allowed_from_m2 = androidx.compose.material.icons
+compose_treat_as_composable_lambda = Slot
+compose_composable_nesting_depth_enabled = true
+compose_composable_nesting_depth_threshold = 4
+```
 
 ### Adopting ComposeGuard in an existing codebase
 
@@ -257,6 +342,10 @@ Contributions are welcome — issues and pull requests both.
 
 Built on the excellent [Compose Rules](https://mrmans0n.github.io/compose-rules/) guidelines by
 [Nacho Lopez (mrmans0n)](https://github.com/mrmans0n).
+
+## Find this repository useful? :heart:
+Support it by joining __[stargazers](https://github.com/androidpoet/compose-guard/stargazers)__ for this repository. :star: <br>
+Also, __[follow me](https://github.com/androidpoet)__ on GitHub for my next creations! 🤩
 
 ## License
 

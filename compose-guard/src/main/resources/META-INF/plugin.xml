@@ -24,12 +24,13 @@
 
         <h3>Features</h3>
         <ul>
-            <li>27 compose rules covering naming, modifiers, state, parameters, and more</li>
+            <li>51 compose rules covering naming, modifiers, state, parameters, and more</li>
             <li>Real-time highlighting as you type</li>
             <li>Gutter icons showing violation status</li>
             <li>Inline hints for rule violations</li>
             <li>Quick fixes for common issues</li>
-            <li><b>NEW:</b> Statistics Dashboard - View violation counts by category, file, and rule</li>
+            <li>Per-rule severity and scope under Settings | Editor | Inspections</li>
+            <li>Statistics Dashboard - View violation counts by category, file, and rule</li>
         </ul>
 
         <h3>Rule Categories</h3>
@@ -60,14 +61,466 @@
         <applicationService
                 serviceImplementation="io.androidpoet.composeguard.settings.ComposeGuardSettingsState"/>
 
-        <!-- ComposeGuard Inspection -->
+        <!-- One inspection per rule, so each has its own severity and scope in the inspection profile.
+             InspectionRegistrationTest fails when this list drifts from ComposeRuleRegistry. -->
         <localInspection
                 language="kotlin"
-                shortName="ComposeGuard"
-                displayName="ComposeGuard Rules"
-                groupName="Compose"
+                shortName="ComposeGuardComposableNaming"
+                displayName="Composable Naming Convention"
+                groupPath="ComposeGuard"
+                groupName="Naming Conventions"
                 enabledByDefault="true"
                 level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardModifierRequired"
+                displayName="Modifier Parameter Required"
+                groupPath="ComposeGuard"
+                groupName="Modifier Rules"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardModifierDefaultValue"
+                displayName="Modifier Should Have Default Value"
+                groupPath="ComposeGuard"
+                groupName="Modifier Rules"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardModifierNaming"
+                displayName="Modifier Naming Convention"
+                groupPath="ComposeGuard"
+                groupName="Modifier Rules"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardModifierTopMost"
+                displayName="Modifier at Top-Most Layout"
+                groupPath="ComposeGuard"
+                groupName="Modifier Rules"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardModifierReuse"
+                displayName="Don&#x27;t Re-use Modifiers"
+                groupPath="ComposeGuard"
+                groupName="Modifier Rules"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardRememberState"
+                displayName="State Should Be Remembered"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="ERROR"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardTypeSpecificState"
+                displayName="Use Type-Specific State Variants"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardDerivedStateOfCandidate"
+                displayName="Consider Using remember with keys"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardFrequentRecomposition"
+                displayName="Potential Excessive Recomposition"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardDeferStateReads"
+                displayName="Defer State Reads"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardParameterOrdering"
+                displayName="Parameter Ordering"
+                groupPath="ComposeGuard"
+                groupName="Parameter Rules"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardTrailingLambda"
+                displayName="Trailing Lambda Rules"
+                groupPath="ComposeGuard"
+                groupName="Parameter Rules"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardMutableParameter"
+                displayName="Don&#x27;t Use Mutable Types as Parameters"
+                groupPath="ComposeGuard"
+                groupName="Parameter Rules"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardMutableStateParameter"
+                displayName="Don&#x27;t Use MutableState as Parameter"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardExplicitDependencies"
+                displayName="Make Dependencies Explicit"
+                groupPath="ComposeGuard"
+                groupName="Parameter Rules"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardViewModelForwarding"
+                displayName="Don&#x27;t Forward ViewModels"
+                groupPath="ComposeGuard"
+                groupName="Parameter Rules"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardCompositionLocalNaming"
+                displayName="CompositionLocal Naming"
+                groupPath="ComposeGuard"
+                groupName="Naming Conventions"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardMultipreviewNaming"
+                displayName="Multipreview Naming"
+                groupPath="ComposeGuard"
+                groupName="Naming Conventions"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardPreviewNaming"
+                displayName="Preview Naming Convention"
+                groupPath="ComposeGuard"
+                groupName="Naming Conventions"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardComposableAnnotationNaming"
+                displayName="Composable Annotation Naming"
+                groupPath="ComposeGuard"
+                groupName="Naming Conventions"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardEventParameterNaming"
+                displayName="Event Parameter Naming"
+                groupPath="ComposeGuard"
+                groupName="Naming Conventions"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardContentEmission"
+                displayName="Don&#x27;t Emit Content and Return"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardMultipleContentEmitters"
+                displayName="Multiple Content Emitters"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardContentSlotReused"
+                displayName="Content Slots Should Not Be Reused"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardEffectKeys"
+                displayName="Effect Keys Correctness"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardLambdaParameterInEffect"
+                displayName="Lambda Parameters in Restartable Effects"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardMovableContent"
+                displayName="Movable Content Should Be Remembered"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="ERROR"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardPreviewVisibility"
+                displayName="Preview Should Be Private"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardComponentDefaultsVisibility"
+                displayName="ComponentDefaults Visibility"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardLazyListContentType"
+                displayName="LazyList Missing ContentType"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="INFORMATION"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardLazyListMissingKey"
+                displayName="LazyList Missing Key Parameter"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="INFORMATION"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardComposableNestingDepth"
+                displayName="Composable Nesting Depth"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardModifierOrder"
+                displayName="Modifier Order Matters"
+                groupPath="ComposeGuard"
+                groupName="Modifier Rules"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardAvoidComposed"
+                displayName="Avoid composed {} Modifier"
+                groupPath="ComposeGuard"
+                groupName="Modifier Rules"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardHoistState"
+                displayName="Consider Hoisting State"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="INFORMATION"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardMaterial2Usage"
+                displayName="Don&#x27;t Use Material 2"
+                groupPath="ComposeGuard"
+                groupName="Stricter Rules"
+                enabledByDefault="true"
+                level="INFORMATION"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardUnstableCollections"
+                displayName="Avoid Unstable Collections"
+                groupPath="ComposeGuard"
+                groupName="Stricter Rules"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardCompositionLocalAllowlist"
+                displayName="CompositionLocal Allowlist"
+                groupPath="ComposeGuard"
+                groupName="Stricter Rules"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardStateParameter"
+                displayName="Don&#x27;t Use State as Parameter"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardVarsWithoutStateBacking"
+                displayName="Back Composable vars with State"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardStaleRememberUpdatedState"
+                displayName="No Eager rememberUpdatedState Read in remember"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardComputedStateNeverEqualPolicy"
+                displayName="No neverEqualPolicy in computedStateOf"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardComputedStateWrite"
+                displayName="No State Writes in computedStateOf"
+                groupPath="ComposeGuard"
+                groupName="State Management"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardModifierForwardedToEveryBranch"
+                displayName="Forward Modifier to Every Branch"
+                groupPath="ComposeGuard"
+                groupName="Modifier Rules"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardConditionHoist"
+                displayName="Hoist Single Conditional Layout Content"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardInvalidReadOnlyComposable"
+                displayName="Read-Only Composables Must Not Emit"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardMissingReadOnlyComposable"
+                displayName="Mark Read-Only Composables"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardUnnecessaryComposable"
+                displayName="Don&#x27;t Mark Plain Functions as Composable"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardMissingNonRestartableComposable"
+                displayName="Mark Pass-Through Composables Non-Restartable"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WEAK WARNING"
+                implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
+        <localInspection
+                language="kotlin"
+                shortName="ComposeGuardUnnecessaryLaunchedEffect"
+                displayName="Avoid Unnecessary LaunchedEffect"
+                groupPath="ComposeGuard"
+                groupName="Composable Structure"
+                enabledByDefault="true"
+                level="WEAK WARNING"
                 implementationClass="io.androidpoet.composeguard.inspection.ComposeGuardInspection"/>
 
         <!-- Suppress built-in Compose inspections when ComposeGuard handles them -->
@@ -75,10 +528,6 @@
                 language="kotlin"
                 implementationClass="io.androidpoet.composeguard.inspection.ComposeBuiltInInspectionSuppressor"/>
 
-        <!-- ComposeGuard Annotator for real-time highlighting -->
-        <annotator
-                language="kotlin"
-                implementationClass="io.androidpoet.composeguard.annotator.ComposeGuardAnnotator"/>
 
         <!-- ComposeGuard Line Marker Provider for gutter icons -->
         <codeInsight.lineMarkerProvider
@@ -89,6 +538,9 @@
         <codeInsight.inlayProvider
                 language="kotlin"
                 implementationClass="io.androidpoet.composeguard.inlay.ComposeGuardInlayHintsProvider"/>
+
+        <!-- One-time, dismissible request for a Marketplace rating -->
+        <postStartupActivity implementation="io.androidpoet.composeguard.feedback.RatingPromptActivity"/>
 
         <!-- Notification group -->
         <notificationGroup

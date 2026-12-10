@@ -15,6 +15,7 @@
  */
 package io.androidpoet.composeguard.rules.parameters
 
+import io.androidpoet.composeguard.config.ComposeGuardConfig
 import io.androidpoet.composeguard.quickfix.MoveToTrailingLambdaFix
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.rules.AnalysisContext
@@ -22,9 +23,13 @@ import io.androidpoet.composeguard.rules.ComposableFunctionRule
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
+import io.androidpoet.composeguard.rules.emitsComposableContent
+import io.androidpoet.composeguard.rules.hasModifierParameter
 import io.androidpoet.composeguard.rules.isComposableLambda
+import io.androidpoet.composeguard.rules.isLambdaTypeText
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtParameter
 
 public class TrailingLambdaRule : ComposableFunctionRule() {
   override val id: String = "TrailingLambda"
@@ -39,12 +44,13 @@ public class TrailingLambdaRule : ComposableFunctionRule() {
     // to the trailing position, so the reorder fix is not actionable.
     if (function.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return emptyList()
 
+    val config = context.config
     val params = function.valueParameters
     if (params.isEmpty()) return emptyList()
     val violations = mutableListOf<ComposeRuleViolation>()
     val lastParam = params.last()
 
-    if (lastParam.name?.let(::isEventLambdaName) == true && params.any { it.isComposableLambda() }) {
+    if (lastParam.isTrailingEventLambda(config) && function.isSlotStyleComposable(config)) {
       violations.add(
         createViolation(
           element = lastParam.nameIdentifier ?: lastParam,
@@ -57,7 +63,7 @@ public class TrailingLambdaRule : ComposableFunctionRule() {
       )
     }
 
-    val contentLambdas = params.filter { it.isComposableLambda() }
+    val contentLambdas = params.filter { it.isComposableLambda(config) }
     // Only enforce trailing position when there is a single content slot. With multiple slots
     // (e.g. Scaffold's topBar/bottomBar/content) exactly one can be trailing and which one is the
     // API author's choice, so a non-last slot named 'content' is not a violation.
@@ -79,6 +85,21 @@ public class TrailingLambdaRule : ComposableFunctionRule() {
     }
 
     return violations
+  }
+
+  private fun KtNamedFunction.isSlotStyleComposable(config: ComposeGuardConfig): Boolean {
+    return valueParameters.any { it.isComposableLambda(config) } ||
+      (hasModifierParameter(config) && emitsComposableContent(config))
+  }
+
+  private fun KtParameter.isTrailingEventLambda(config: ComposeGuardConfig): Boolean {
+    val paramName = name ?: return false
+    if (!isEventLambdaName(paramName)) return false
+    if (hasDefaultValue()) return false
+    val typeText = typeReference?.text ?: return false
+    return typeText.isLambdaTypeText(config) &&
+      !typeText.contains("@Composable") &&
+      !config.isTreatedAsComposableLambda(typeText)
   }
 
   internal fun isEventLambdaName(name: String): Boolean {

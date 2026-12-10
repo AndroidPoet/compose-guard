@@ -18,10 +18,11 @@ package io.androidpoet.composeguard.rules.state
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.rules.AnalysisContext
 import io.androidpoet.composeguard.rules.ComposableFunctionRule
+import io.androidpoet.composeguard.rules.ComposeNames
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
-import io.androidpoet.composeguard.rules.containsTopLevelArrow
+import io.androidpoet.composeguard.rules.refersTo
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
 public class MutableStateParameterRule : ComposableFunctionRule() {
@@ -49,20 +50,15 @@ public class MutableStateParameterRule : ComposableFunctionRule() {
     val violations = mutableListOf<ComposeRuleViolation>()
 
     for (param in function.valueParameters) {
-      val typeText = param.typeReference?.text ?: continue
+      // Only a parameter whose own type IS Compose's MutableState is a violation: function types
+      // (`() -> MutableState<T>`), wrappers (`Holder<MutableState<T>>`) and a same-named class
+      // imported from another package are not.
+      val typeReference = param.typeReference ?: continue
 
-      val normalized = typeText.trim().removeSuffix("?").trim()
-      // Skip function types like `() -> MutableState<T>` (a factory) and wrappers like
-      // `Holder<MutableState<T>>`; only a parameter whose own type IS a MutableState is a violation.
-      // The arrow must be at the top level: a `MutableState<() -> Unit>` is still a MutableState
-      // parameter (its arrow only lives inside the type argument), so it must NOT be skipped.
-      if (normalized.containsTopLevelArrow()) continue
-      val head = normalized.substringBefore("<").substringAfterLast(".").trim()
-
-      if (head == "MutableState") {
+      if (typeReference.refersTo(ComposeNames.MUTABLE_STATE)) {
         violations.add(
           createViolation(
-            element = param.typeReference ?: param,
+            element = typeReference,
             message = "Don't use MutableState<T> as a parameter",
             tooltip = """
               Passing MutableState as a parameter splits state ownership between

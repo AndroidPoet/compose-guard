@@ -30,10 +30,15 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
+import org.jetbrains.kotlin.psi.KtFunctionLiteral
+import org.jetbrains.kotlin.psi.KtLambdaArgument
+import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtUnaryExpression
+import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtValueArgumentName
 
 public class HoistStateRule : ComposableFunctionRule() {
@@ -140,7 +145,8 @@ public class HoistStateRule : ComposableFunctionRule() {
     val localProperties = PsiTreeUtil.findChildrenOfType(body, KtProperty::class.java)
 
     for (property in localProperties) {
-      val initializer = property.initializer ?: continue
+      if (isPerItemState(property, function)) continue
+      val initializer = property.initializer ?: property.delegateExpression ?: continue
       val initializerText = initializer.text
 
       if (!isRememberedState(initializerText)) continue
@@ -214,7 +220,7 @@ public class HoistStateRule : ComposableFunctionRule() {
 
     val composableCalls = directCalls.filter { call ->
       val callName = call.calleeExpression?.text ?: return@filter false
-      callName.first().isUpperCase() &&
+      callName.firstOrNull()?.isUpperCase() == true &&
         callName !in setOf("LaunchedEffect", "DisposableEffect", "SideEffect") &&
         !callName.contains("remember", ignoreCase = true)
     }
@@ -303,16 +309,35 @@ public class HoistStateRule : ComposableFunctionRule() {
 
   /** Whether [ref] is the left-hand side of an assignment (`state = ...`, `state += ...`) or an in/decrement. */
   private fun isAssignmentTarget(ref: KtNameReferenceExpression): Boolean {
-    val parent = ref.parent
-    if (parent is KtBinaryExpression && parent.left == ref) {
+    var target: PsiElement = ref
+    while (target.parent is KtDotQualifiedExpression && (target.parent as KtDotQualifiedExpression).receiverExpression == target) {
+      target = target.parent
+    }
+    val parent = target.parent
+    if (parent is KtBinaryExpression && parent.left == target) {
       val op = parent.operationToken.toString()
       return op in setOf("EQ", "PLUSEQ", "MINUSEQ", "MULTEQ", "DIVEQ", "PERCEQ")
     }
-    if (parent is KtUnaryExpression) {
-      return true
+    return parent is KtUnaryExpression
+  }
+
+  private fun isPerItemState(property: KtProperty, function: KtNamedFunction): Boolean {
+    var lambda = PsiTreeUtil.getParentOfType(property, KtFunctionLiteral::class.java, true, KtNamedFunction::class.java)
+    while (lambda != null) {
+      if (lambda.valueParameters.isNotEmpty()) return true
+      val owner = (lambda.parent as? KtLambdaExpression)?.parent
+      val call = when (owner) {
+        is KtLambdaArgument -> owner.parent as? KtCallExpression
+        is KtValueArgument -> owner.parent?.parent as? KtCallExpression
+        else -> null
+      }
+      if (call?.calleeExpression?.text in perItemLambdaCallees) return true
+      lambda = PsiTreeUtil.getParentOfType(lambda, KtFunctionLiteral::class.java, true, KtNamedFunction::class.java)
     }
     return false
   }
+
+  private val perItemLambdaCallees = setOf("items", "itemsIndexed", "item", "stickyHeader")
 
   private fun findDirectChildComposableCalls(body: KtBlockExpression): List<KtCallExpression> {
     val directCalls = PsiTreeUtil.getChildrenOfType(body, KtCallExpression::class.java)
@@ -320,7 +345,7 @@ public class HoistStateRule : ComposableFunctionRule() {
 
     return directCalls.filter { call ->
       val callName = call.calleeExpression?.text ?: return@filter false
-      callName.first().isUpperCase() &&
+      callName.firstOrNull()?.isUpperCase() == true &&
         callName !in setOf("LaunchedEffect", "DisposableEffect", "SideEffect", "CompositionLocalProvider")
     }
   }

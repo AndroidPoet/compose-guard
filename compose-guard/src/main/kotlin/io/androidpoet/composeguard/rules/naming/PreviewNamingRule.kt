@@ -15,6 +15,7 @@
  */
 package io.androidpoet.composeguard.rules.naming
 
+import io.androidpoet.composeguard.config.PreviewNamingStrategy
 import io.androidpoet.composeguard.quickfix.RenameComposableFix
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.rules.AnalysisContext
@@ -37,13 +38,24 @@ public class PreviewNamingRule : ComposableFunctionRule() {
 
   override fun doAnalyze(function: KtNamedFunction, context: AnalysisContext): List<ComposeRuleViolation> {
     val name = function.name ?: return emptyList()
-    if (!name.contains("Preview", ignoreCase = true)) {
-      val suggestedName = "${name}Preview"
+    val strategy = context.config.previewNamingStrategy
+    val matches = when (strategy) {
+      PreviewNamingStrategy.SUFFIX -> name.endsWith("Preview")
+      PreviewNamingStrategy.PREFIX -> name.startsWith("Preview")
+      PreviewNamingStrategy.ANYWHERE -> name.contains("Preview", ignoreCase = true)
+    }
+    if (!matches) {
+      val suggestedName = if (strategy == PreviewNamingStrategy.PREFIX) "Preview$name" else "${name}Preview"
+      val expectation = when (strategy) {
+        PreviewNamingStrategy.SUFFIX -> "end with 'Preview'"
+        PreviewNamingStrategy.PREFIX -> "start with 'Preview'"
+        PreviewNamingStrategy.ANYWHERE -> "include 'Preview' in name"
+      }
       return listOf(
         createViolation(
           element = function.nameIdentifier ?: function,
-          message = "Preview function '$name' should include 'Preview' in name",
-          tooltip = "Add 'Preview' suffix to clearly identify preview functions (e.g., '$suggestedName').",
+          message = "Preview function '$name' should $expectation",
+          tooltip = "Name preview functions so they are easy to identify (e.g., '$suggestedName').",
           quickFixes = listOf(
             RenameComposableFix(suggestedName),
             SuppressComposeRuleFix(id),

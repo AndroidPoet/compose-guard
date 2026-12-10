@@ -178,11 +178,21 @@ public class DerivedStateOfCandidateRule : ComposableFunctionRule() {
     return violations
   }
 
+  private val nonCompositionLambdaCallees = setOf(
+    "derivedStateOf",
+    "LaunchedEffect",
+    "DisposableEffect",
+    "SideEffect",
+    "produceState",
+    "snapshotFlow",
+  )
+
   private fun isInsideEventCallbackLambda(property: KtProperty, function: KtNamedFunction): Boolean {
     var parent = property.parent
 
     while (parent != null && parent != function) {
       if (parent is KtFunctionLiteral) {
+        if (isValueOrEffectLambda(parent)) return true
         val argumentName = getEnclosingLambdaArgumentName(parent)
         if (argumentName != null && isEventCallbackName(argumentName)) {
           return true
@@ -193,6 +203,17 @@ public class DerivedStateOfCandidateRule : ComposableFunctionRule() {
     }
 
     return false
+  }
+
+  private fun isValueOrEffectLambda(functionLiteral: KtFunctionLiteral): Boolean {
+    val lambdaExpression = functionLiteral.parent as? KtLambdaExpression ?: return false
+    val call = when (val argument = lambdaExpression.parent) {
+      is KtLambdaArgument -> argument.parent as? KtCallExpression
+      is KtValueArgument -> argument.parent?.parent as? KtCallExpression
+      else -> null
+    } ?: return false
+    val callee = call.calleeExpression?.text ?: return false
+    return callee.startsWith("remember") || callee in nonCompositionLambdaCallees
   }
 
   private fun getEnclosingLambdaArgumentName(functionLiteral: KtFunctionLiteral): String? {

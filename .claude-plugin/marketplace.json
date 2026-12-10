@@ -1,0 +1,12 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "compose-guard",
+  "owner": { "name": "AndroidPoet" },
+  "plugins": [
+    {
+      "name": "composeguard",
+      "source": "./claude-plugin",
+      "description": "Jetpack Compose guidelines for coding agents: checks every Kotlin edit and hands the agent the exact fix."
+    }
+  ]
+}

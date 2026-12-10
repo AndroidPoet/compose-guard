@@ -42,6 +42,7 @@ public class UseLifecycleAwareCollectorFix : LocalQuickFix, HighPriorityAction {
 
     val receiver = dotExpr.receiverExpression.text
 
+    if (callExpr.valueArguments.any { !it.isNamed() }) return
     val args = callExpr.valueArguments.joinToString(", ") { it.text }
 
     val newCallText = if (args.isNotEmpty()) {

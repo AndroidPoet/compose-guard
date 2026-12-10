@@ -25,7 +25,7 @@ class RuleDetectionTest {
   @Test
   fun testAllRulesRegistered() {
     val rules = ComposeRuleRegistry.getAllRules()
-    assertEquals(37, rules.size, "Expected 37 rules to be registered")
+    assertEquals(51, rules.size, "Expected 51 rules to be registered")
   }
 
   @Test
@@ -126,6 +126,7 @@ class RuleDetectionTest {
       "ComponentDefaultsVisibility" to "ComponentDefaults Visibility",
       "LazyListContentType" to "LazyList Missing ContentType",
       "LazyListMissingKey" to "LazyList Missing Key Parameter",
+      "ComposableNestingDepth" to "Composable Nesting Depth",
     )
 
     expectedRules.forEach { (id, name) ->
@@ -141,6 +142,7 @@ class RuleDetectionTest {
     val expectedRules = listOf(
       "Material2Usage" to "Don't Use Material 2",
       "UnstableCollections" to "Avoid Unstable Collections",
+      "CompositionLocalAllowlist" to "CompositionLocal Allowlist",
     )
 
     expectedRules.forEach { (id, name) ->
@@ -182,11 +184,11 @@ class RuleDetectionTest {
 
     val expectedCounts = mapOf(
       RuleCategory.NAMING to 6,
-      RuleCategory.MODIFIER to 7,
-      RuleCategory.STATE to 8,
+      RuleCategory.MODIFIER to 8,
+      RuleCategory.STATE to 13,
       RuleCategory.PARAMETER to 5,
-      RuleCategory.COMPOSABLE to 9,
-      RuleCategory.STRICTER to 2,
+      RuleCategory.COMPOSABLE to 16,
+      RuleCategory.STRICTER to 3,
     )
 
     expectedCounts.forEach { (category, expectedCount) ->
@@ -199,7 +201,7 @@ class RuleDetectionTest {
     }
 
     val total = rulesByCategory.values.sumOf { it.size }
-    assertEquals(37, total, "Total rules should be 37")
+    assertEquals(51, total, "Total rules should be 51")
   }
 
   @Test

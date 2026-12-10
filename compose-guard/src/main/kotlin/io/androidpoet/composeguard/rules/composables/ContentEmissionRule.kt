@@ -36,7 +36,7 @@ public class ContentEmissionRule : ComposableFunctionRule() {
   override fun doAnalyze(function: KtNamedFunction, context: AnalysisContext): List<ComposeRuleViolation> {
     if (function.returnsUnit()) return emptyList()
 
-    val emitsContent = function.emitsComposableContent()
+    val emitsContent = function.emitsComposableContent(context.config)
 
     if (emitsContent) {
       val returnType = function.typeReference?.text ?: "non-Unit"

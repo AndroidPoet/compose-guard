@@ -51,7 +51,7 @@ public class WrapInDerivedStateOfFix : LocalQuickFix, HighPriorityAction {
     // `val x = remember { derivedStateOf { ... } }` would otherwise make `x` a State<T>.
     val property = expression.parent as? KtProperty
     if (property != null && property.initializer === expression && property.name != null) {
-      val keyword = if (property.isVar) "var" else "val"
+      val keyword = "val"
       val typeText = property.typeReference?.text?.let { ": $it" } ?: ""
       val newProperty = factory.createProperty(
         "$keyword ${property.name}$typeText by remember { derivedStateOf { $exprText } }",

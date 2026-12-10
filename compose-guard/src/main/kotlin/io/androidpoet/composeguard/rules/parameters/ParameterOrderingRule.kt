@@ -15,6 +15,7 @@
  */
 package io.androidpoet.composeguard.rules.parameters
 
+import io.androidpoet.composeguard.config.ComposeGuardConfig
 import io.androidpoet.composeguard.quickfix.ReorderParametersFix
 import io.androidpoet.composeguard.quickfix.SuppressComposeRuleFix
 import io.androidpoet.composeguard.rules.AnalysisContext
@@ -23,6 +24,8 @@ import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
 import io.androidpoet.composeguard.rules.containsTopLevelArrow
+import io.androidpoet.composeguard.rules.isLambdaTypeText
+import io.androidpoet.composeguard.rules.isModifierType
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
@@ -54,18 +57,19 @@ public class ParameterOrderingRule : ComposableFunctionRule() {
     // for the same reason.
     if (function.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return emptyList()
 
+    val config = context.config
     val params = function.valueParameters
     if (params.size <= 1) return emptyList()
 
     val violations = mutableListOf<ComposeRuleViolation>()
 
-    val hasRequiredAfterOptional = checkRequiredBeforeOptional(params, violations)
+    val hasRequiredAfterOptional = checkRequiredBeforeOptional(params, violations, config)
 
     if (!hasRequiredAfterOptional) {
-      checkModifierPosition(params, violations)
+      checkModifierPosition(params, violations, config)
     }
 
-    checkContentLambdaTrailing(params, violations)
+    checkContentLambdaTrailing(params, violations, config)
 
     checkStateCallbackPairing(params, violations)
 
@@ -75,15 +79,16 @@ public class ParameterOrderingRule : ComposableFunctionRule() {
   private fun checkRequiredBeforeOptional(
     params: List<KtParameter>,
     violations: MutableList<ComposeRuleViolation>,
+    config: ComposeGuardConfig,
   ): Boolean {
     var foundOptional = false
     var hasViolation = false
     for (param in params) {
       val hasDefault = param.hasDefaultValue()
-      val isContentLambda = isContentLambda(param)
+      val isContentLambda = isContentLambda(param, config)
 
       if (isContentLambda) continue
-
+      if (param == params.last() && !hasDefault && isLambdaType(param, config)) continue
       if (!hasDefault && foundOptional) {
         hasViolation = true
         violations.add(
@@ -117,8 +122,9 @@ public class ParameterOrderingRule : ComposableFunctionRule() {
   private fun checkModifierPosition(
     params: List<KtParameter>,
     violations: MutableList<ComposeRuleViolation>,
+    config: ComposeGuardConfig,
   ) {
-    val modifierIndex = params.indexOfFirst { isModifierParam(it) }
+    val modifierIndex = params.indexOfFirst { isModifierParam(it, config) }
     if (modifierIndex < 0) return
 
     val modifierParam = params[modifierIndex]
@@ -170,12 +176,14 @@ public class ParameterOrderingRule : ComposableFunctionRule() {
   private fun checkContentLambdaTrailing(
     params: List<KtParameter>,
     violations: MutableList<ComposeRuleViolation>,
+    config: ComposeGuardConfig,
   ) {
+    if (params.count { isContentLambda(it, config) } != 1) return
     for ((index, param) in params.withIndex()) {
-      if (!isContentLambda(param)) continue
+      if (!isContentLambda(param, config)) continue
 
       val paramsAfter = params.drop(index + 1)
-      val wrongParamsAfter = paramsAfter.filter { !isContentLambda(it) && !isModifierParam(it) }
+      val wrongParamsAfter = paramsAfter.filter { !isContentLambda(it, config) && !isModifierParam(it, config) }
 
       if (wrongParamsAfter.isNotEmpty()) {
         violations.add(
@@ -258,7 +266,7 @@ public class ParameterOrderingRule : ComposableFunctionRule() {
     }
   }
 
-  private fun isContentLambda(param: KtParameter): Boolean {
+  private fun isContentLambda(param: KtParameter, config: ComposeGuardConfig): Boolean {
     val typeText = param.typeReference?.text ?: return false
     val name = param.name ?: return false
 
@@ -268,11 +276,13 @@ public class ParameterOrderingRule : ComposableFunctionRule() {
 
     // The arrow must be at the top level: `List<@Composable () -> Unit>` is a collection OF content
     // lambdas, not itself a content slot, so it must not be forced to trail other parameters.
-    return typeText.contains("@Composable") && typeText.containsTopLevelArrow()
+    return (typeText.contains("@Composable") && typeText.containsTopLevelArrow()) ||
+      config.isTreatedAsComposableLambda(typeText)
   }
 
-  private fun isModifierParam(param: KtParameter): Boolean {
-    val typeName = param.typeReference?.text ?: return false
-    return typeName == "Modifier" || typeName.endsWith(".Modifier")
+  private fun isLambdaType(param: KtParameter, config: ComposeGuardConfig): Boolean {
+    return param.typeReference?.text?.isLambdaTypeText(config) == true
   }
+
+  private fun isModifierParam(param: KtParameter, config: ComposeGuardConfig): Boolean = param.isModifierType(config)
 }

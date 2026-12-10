@@ -20,6 +20,7 @@ import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.openapi.project.Project
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtPsiFactory
 
@@ -39,10 +40,10 @@ public class AddKeyParameterFix : LocalQuickFix, HighPriorityAction {
     val calleeName = callExpr.calleeExpression?.text ?: return
 
     val itemParamName = detectItemParameterName(callExpr)
+    val isCountOverload = isCountOverload(callExpr)
+    val keyLambda = if (isCountOverload) buildIndexKeyLambda(itemParamName) else buildKeyLambda(calleeName, itemParamName)
 
-    val keyLambda = buildKeyLambda(calleeName, itemParamName)
-
-    val newCallText = buildCallWithKey(callExpr, calleeName, keyLambda)
+    val newCallText = buildCallWithKey(callExpr, calleeName, keyLambda, if (isCountOverload) "count" else "items")
 
     val newCall = factory.createExpression(newCallText) as KtCallExpression
     callExpr.replace(newCall)
@@ -59,6 +60,18 @@ public class AddKeyParameterFix : LocalQuickFix, HighPriorityAction {
       params.size == 2 -> params[1].name ?: "item"
       else -> "it"
     }
+  }
+
+  private fun isCountOverload(callExpr: KtCallExpression): Boolean {
+    val first = callExpr.valueArgumentList?.arguments?.firstOrNull() ?: return false
+    val name = first.getArgumentName()?.asName?.asString()
+    if (name == "count") return true
+    if (name != null) return false
+    return first.getArgumentExpression() is KtConstantExpression
+  }
+
+  private fun buildIndexKeyLambda(itemParamName: String): String {
+    return if (itemParamName == "it") "key = { it }" else "key = { $itemParamName -> $itemParamName }"
   }
 
   private fun buildKeyLambda(calleeName: String, itemParamName: String): String {
@@ -80,6 +93,7 @@ public class AddKeyParameterFix : LocalQuickFix, HighPriorityAction {
     callExpr: KtCallExpression,
     calleeName: String,
     keyLambda: String,
+    firstParamName: String,
   ): String {
     var itemsArg: String? = null
     var contentTypeArg: String? = null
@@ -105,14 +119,13 @@ public class AddKeyParameterFix : LocalQuickFix, HighPriorityAction {
           if (isLambda) namedItemContentLambda = argValue
         }
 
-        argName == "items" && !isLambda -> {
+        (argName == "items" || argName == "count") && !isLambda -> {
           if (itemsArg == null) {
-            itemsArg = "items = $argValue"
+            itemsArg = "$firstParamName = $argValue"
           }
         }
-
         argName == null && itemsArg == null && !isLambda -> {
-          itemsArg = "items = $argValue"
+          itemsArg = "$firstParamName = $argValue"
         }
 
         argName != null && !isLambda -> {

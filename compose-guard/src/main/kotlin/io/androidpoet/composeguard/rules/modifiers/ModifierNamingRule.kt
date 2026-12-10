@@ -22,6 +22,7 @@ import io.androidpoet.composeguard.rules.ComposableFunctionRule
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
+import io.androidpoet.composeguard.rules.isModifierType
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
@@ -49,34 +50,29 @@ public class ModifierNamingRule : ComposableFunctionRule() {
   ): List<ComposeRuleViolation> {
     // An override inherits its parameter names; renaming them to satisfy the convention would
     // break the override, so the suggested rename is not actionable.
-    if (function.hasModifier(KtTokens.OVERRIDE_KEYWORD)) {
+    if (function.hasModifier(KtTokens.OVERRIDE_KEYWORD) || function.hasModifier(KtTokens.ACTUAL_KEYWORD)) {
       return emptyList()
     }
 
     val violations = mutableListOf<ComposeRuleViolation>()
-
-    val modifierParams = function.valueParameters.filter { param ->
-      val typeName = param.typeReference?.text ?: return@filter false
-      typeName == "Modifier" || typeName.endsWith(".Modifier")
-    }
-
+    val modifierParams = function.valueParameters.filter { it.isModifierType(context.config) }
     if (modifierParams.isEmpty()) return emptyList()
+    val hasMainModifier = modifierParams.any { it.name == "modifier" }
 
-    val firstModifier = modifierParams.first()
-    val firstName = firstModifier.name ?: ""
-
-    if (firstName != "modifier") {
-      if (!firstName.endsWith("Modifier")) {
+    for (param in modifierParams) {
+      val paramName = param.name ?: continue
+      if (paramName == "modifier" || paramName.endsWith("Modifier")) continue
+      if (!hasMainModifier && param == modifierParams.first()) {
         violations.add(
           createViolation(
-            element = firstModifier.nameIdentifier ?: firstModifier,
-            message = "Modifier parameter '$firstName' should be named 'modifier'",
+            element = param.nameIdentifier ?: param,
+            message = "Modifier parameter '$paramName' should be named 'modifier'",
             tooltip = """
               The main modifier parameter should be named 'modifier'.
               If this is a sub-component modifier, use the pattern 'xModifier'
               (e.g., 'contentModifier', 'iconModifier').
 
-              Current: $firstName: Modifier
+              Current: $paramName: Modifier
               Suggested: modifier: Modifier
             """.trimIndent(),
             quickFixes = listOf(
@@ -85,30 +81,7 @@ public class ModifierNamingRule : ComposableFunctionRule() {
             ),
           ),
         )
-      }
-    }
-
-    for (param in modifierParams.drop(1)) {
-      val paramName = param.name ?: continue
-
-      if (paramName == "modifier") {
-        violations.add(
-          createViolation(
-            element = param.nameIdentifier ?: param,
-            message = "Additional modifier '$paramName' should be named 'xModifier'",
-            tooltip = """
-              When multiple modifier parameters exist, only the first one should
-              be named 'modifier'. Additional modifiers should follow the pattern
-              'xModifier' (e.g., 'contentModifier', 'iconModifier') to indicate
-              which sub-component they modify.
-            """.trimIndent(),
-            quickFixes = listOf(
-              RenameParameterFix("contentModifier"),
-              SuppressComposeRuleFix(id),
-            ),
-          ),
-        )
-      } else if (!paramName.endsWith("Modifier")) {
+      } else {
         violations.add(
           createViolation(
             element = param.nameIdentifier ?: param,

@@ -25,8 +25,9 @@ class ContentSlotReusedFalsePositiveTest : BasePlatformTestCase() {
 
   private val rule = ContentSlotReusedRule()
 
-  fun test_slotInvokedOncePerMutuallyExclusiveBranch_shouldNotViolate() {
-    // Calling the slot once in each branch of an if is the correct single-use pattern.
+  fun test_slotInvokedOncePerBranch_shouldViolate() {
+    // Upstream lists invoking the slot in each branch of an if/else as the reused-slot anti-pattern:
+    // moving the branching inside a single invocation keeps the slot's state alive across changes.
     val fn = configure(
       """
         annotation class Composable
@@ -40,7 +41,7 @@ class ContentSlotReusedFalsePositiveTest : BasePlatformTestCase() {
         }
       """.trimIndent(),
     )
-    assertEmpty(rule.analyzeFunction(fn, AnalysisContext(fn.containingKtFile)))
+    assertEquals(1, rule.analyzeFunction(fn, AnalysisContext(fn.containingKtFile)).size)
   }
 
   fun test_nullableSlotInvokedOnceViaSafeCall_shouldNotViolate() {

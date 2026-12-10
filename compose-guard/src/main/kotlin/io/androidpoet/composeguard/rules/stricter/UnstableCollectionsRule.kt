@@ -22,6 +22,7 @@ import io.androidpoet.composeguard.rules.ComposableFunctionRule
 import io.androidpoet.composeguard.rules.ComposeRuleViolation
 import io.androidpoet.composeguard.rules.RuleCategory
 import io.androidpoet.composeguard.rules.RuleSeverity
+import io.androidpoet.composeguard.rules.containsTopLevelArrow
 import io.androidpoet.composeguard.rules.isStandardCollection
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
@@ -45,6 +46,7 @@ public class UnstableCollectionsRule : ComposableFunctionRule() {
 
     for (param in function.valueParameters) {
       val typeText = param.typeReference?.text ?: continue
+      if (typeText.containsTopLevelArrow()) continue
 
       val baseType = typeText.substringBefore("<").trim()
 

@@ -17,6 +17,7 @@ package io.androidpoet.composeguard.rules
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
+import io.androidpoet.composeguard.config.ComposeGuardConfig
 import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtBlockExpression
@@ -25,20 +26,45 @@ import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtContainerNodeForControlStructureBody
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtFunctionLiteral
 import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtLambdaArgument
+import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtParenthesizedExpression
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtUserType
+import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtWhenEntry
 import org.jetbrains.kotlin.psi.KtWhenExpression
-import org.jetbrains.kotlin.psi.psiUtil.parents
 
-private const val COMPOSABLE_ANNOTATION = "Composable"
 private const val PREVIEW_ANNOTATION = "Preview"
+
+private val nonPreviewAnnotations = setOf(
+  "Composable",
+  "Suppress",
+  "Deprecated",
+  "OptIn",
+  "Stable",
+  "Immutable",
+  "NonRestartableComposable",
+  "NonSkippableComposable",
+  "ReadOnlyComposable",
+  "ExplicitGroupsComposable",
+  "JvmStatic",
+  "JvmName",
+  "JvmOverloads",
+  "Throws",
+  "Inject",
+  "Named",
+  "Test",
+  "ExperimentalMaterial3Api",
+  "ExperimentalFoundationApi",
+  "ExperimentalComposeUiApi",
+  "ExperimentalAnimationApi",
+)
 
 internal val transparentComposableWrappers = setOf(
   "CompositionLocalProvider",
@@ -59,6 +85,19 @@ internal val nonEmittingEffectComposables = setOf(
   "LifecycleStartEffect",
   "LifecycleResumeEffect",
   "LifecycleEventEffect",
+  "ReportDrawn",
+  "ReportDrawnWhen",
+  "ReportDrawnAfter",
+)
+
+private val scopeFunctions = setOf(
+  "run",
+  "let",
+  "apply",
+  "also",
+  "with",
+  "lazy",
+  "produceState",
 )
 
 private val sideEffectComposables = nonEmittingEffectComposables + setOf(
@@ -68,15 +107,17 @@ private val sideEffectComposables = nonEmittingEffectComposables + setOf(
 )
 
 internal fun KtNamedFunction.isComposable(): Boolean {
-  return annotationEntries.any {
-    it.shortName?.asString() == COMPOSABLE_ANNOTATION
-  }
+  return hasAnnotation(ComposeNames.COMPOSABLE)
 }
 
 internal fun KtNamedFunction.isPreview(): Boolean {
   return annotationEntries.any { annotation ->
-    if (annotation.shortName?.asString() == PREVIEW_ANNOTATION) {
+    val shortName = annotation.shortName?.asString() ?: return@any false
+    if (shortName == PREVIEW_ANNOTATION) {
       return@any true
+    }
+    if (shortName in nonPreviewAnnotations) {
+      return@any false
     }
 
     try {
@@ -109,21 +150,34 @@ internal fun KtNamedFunction.isPrivate(): Boolean {
 }
 
 internal fun KtNamedFunction.returnsUnit(): Boolean {
-  val returnType = typeReference?.text ?: return true
-  // Accept the fully-qualified spelling too; `@Composable fun Foo(): kotlin.Unit { … }` is just as
-  // much a content emitter as the bare `Unit` form and must not be treated as value-returning.
-  return returnType == "Unit" || returnType == "kotlin.Unit"
+  val returnType = typeReference?.text
+  if (returnType != null) return returnType == "Unit" || returnType == "kotlin.Unit"
+  if (hasBlockBody()) return true
+  return bodyExpression?.isUnitLikeExpression() == true
 }
 
-internal fun KtNamedFunction.getModifierParameter(): KtParameter? {
-  return valueParameters.find { param ->
-    val typeName = param.typeReference?.text ?: return@find false
-    typeName == "Modifier" || typeName.endsWith(".Modifier")
+private fun KtExpression.isUnitLikeExpression(): Boolean {
+  return when (this) {
+    is KtCallExpression -> calleeExpression?.text?.firstOrNull()?.isUpperCase() == true
+    is KtQualifiedExpression -> selectorExpression?.isUnitLikeExpression() == true
+    is KtParenthesizedExpression -> expression?.isUnitLikeExpression() == true
+    is KtIfExpression, is KtWhenExpression -> true
+    else -> false
   }
 }
 
-internal fun KtNamedFunction.hasModifierParameter(): Boolean {
-  return getModifierParameter() != null
+internal fun KtParameter.isModifierType(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): Boolean {
+  val type = typeReference ?: return false
+  return type.refersTo(ComposeNames.MODIFIER) || type.text in config.customModifiers
+}
+
+internal fun KtNamedFunction.getModifierParameter(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): KtParameter? {
+  val modifierParams = valueParameters.filter { it.isModifierType(config) }
+  return modifierParams.firstOrNull { it.name == "modifier" } ?: modifierParams.firstOrNull()
+}
+
+internal fun KtNamedFunction.hasModifierParameter(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): Boolean {
+  return getModifierParameter(config) != null
 }
 
 internal fun KtNamedFunction.getLambdaParameters(): List<KtParameter> {
@@ -137,11 +191,16 @@ internal fun KtNamedFunction.getLastParameter(): KtParameter? {
   return valueParameters.lastOrNull()
 }
 
-internal fun KtParameter.isComposableLambda(): Boolean {
+internal fun KtParameter.isComposableLambda(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): Boolean {
   val typeText = typeReference?.text ?: return false
   // The arrow must be at the top level: `List<@Composable () -> Unit>` is a collection OF composable
   // lambdas, not itself a content slot, so its nested arrow must not make the whole parameter count.
-  return typeText.contains("@Composable") && typeText.containsTopLevelArrow()
+  return (typeText.contains("@Composable") && typeText.containsTopLevelArrow()) ||
+    config.isTreatedAsComposableLambda(typeText)
+}
+
+internal fun String.isLambdaTypeText(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): Boolean {
+  return containsTopLevelArrow() || config.isTreatedAsLambda(this)
 }
 
 internal fun KtProperty.isCompositionLocal(): Boolean {
@@ -166,66 +225,58 @@ internal fun KtNamedFunction.findDotQualifiedExpressions(): List<KtDotQualifiedE
   return PsiTreeUtil.findChildrenOfType(body, KtDotQualifiedExpression::class.java).toList()
 }
 
-internal fun KtNamedFunction.emitsComposableContent(): Boolean {
+internal fun KtNamedFunction.emitsComposableContent(config: ComposeGuardConfig = ComposeGuardConfig.EMPTY): Boolean {
   val body = bodyExpression ?: bodyBlockExpression ?: return false
-  val calls = PsiTreeUtil.findChildrenOfType(body, KtCallExpression::class.java)
+  val calls = listOfNotNull(body as? KtCallExpression) +
+    PsiTreeUtil.findChildrenOfType(body, KtCallExpression::class.java)
 
-  for (call in calls) {
-    val callName = call.calleeExpression?.text ?: continue
-
-    if (callName in transparentComposableWrappers || callName in sideEffectComposables) {
-      continue
-    }
-
-    if (callName.firstOrNull()?.isUpperCase() == true && call.isContentEmittingStatement()) {
-      return true
-    }
-
-    if (call.parents.any { parent ->
-        parent is KtLambdaArgument &&
-          (parent.parent as? KtCallExpression)?.calleeExpression?.text in transparentComposableWrappers
-      }
-    ) {
-      continue
-    }
+  return calls.any { call ->
+    val callName = call.calleeExpression?.text ?: return@any false
+    callName !in transparentComposableWrappers &&
+      callName !in sideEffectComposables &&
+      callName !in config.contentEmittersDenylist &&
+      (callName.firstOrNull()?.isUpperCase() == true || callName in config.contentEmitters) &&
+      call.isContentEmittingStatement()
   }
-
-  return false
 }
 
-/**
- * A Composable that emits UI is invoked as a *statement* and its (Unit) result is discarded.
- * Factory/constructor calls that merely start with an uppercase letter — e.g. `Color(0xFF..)`,
- * `TextStyle(...)`, `PaddingValues(...)` — are consumed as values (assigned to a local, passed as
- * an argument, returned) and do NOT emit content. This distinguishes real emission from those
- * false positives without needing full type resolution.
- */
 internal fun KtCallExpression.isContentEmittingStatement(): Boolean {
-  // Climb out of qualified / parenthesized wrappers while this call is on the value path.
   var expr: KtExpression = this
   while (true) {
     when (val parent = expr.parent) {
       is KtParenthesizedExpression -> expr = parent
       is KtQualifiedExpression -> {
-        // `receiver.Selector()` — only the selector represents this call's result; if we are the
-        // receiver the result is consumed by the selector, so it cannot be an emission.
         if (parent.selectorExpression == expr) expr = parent else return false
       }
-      else -> break
+      is KtContainerNodeForControlStructureBody -> {
+        expr = parent.parent as? KtExpression ?: return false
+      }
+      is KtWhenEntry -> expr = parent.parent as? KtExpression ?: return false
+      is KtBlockExpression -> {
+        val blockOwner = parent.parent
+        if (blockOwner is KtFunctionLiteral) return !blockOwner.producesValue()
+        if (blockOwner is KtContainerNodeForControlStructureBody || blockOwner is KtWhenEntry) {
+          if (parent.statements.lastOrNull() != expr) return true
+          expr = parent
+          continue
+        }
+        return true
+      }
+      is KtNamedFunction -> return parent.bodyExpression == expr && parent.returnsUnit()
+      else -> return false
     }
   }
+}
 
-  return when (val container = expr.parent) {
-    // Statement inside a block or lambda body.
-    is KtBlockExpression -> true
-    // Body of a braces-less control structure: `if (x) Text(...)`, `while (x) Item()`.
-    is KtContainerNodeForControlStructureBody -> true
-    // `when (x) { a -> Text(...) }`.
-    is KtWhenEntry -> true
-    // Expression body of a Unit-returning composable: `@Composable fun Foo() = Column { ... }`.
-    is KtNamedFunction -> container.bodyExpression == expr && container.returnsUnit()
-    else -> false
-  }
+private fun KtFunctionLiteral.producesValue(): Boolean {
+  val lambda = parent as? KtLambdaExpression ?: return false
+  val call = when (val argument = lambda.parent) {
+    is KtLambdaArgument -> argument.parent as? KtCallExpression
+    is KtValueArgument -> argument.parent?.parent as? KtCallExpression
+    else -> null
+  } ?: return false
+  val callee = call.calleeExpression?.text ?: return false
+  return callee in sideEffectComposables || callee in scopeFunctions || callee.startsWith("remember")
 }
 
 internal fun KtNamedFunction.getNameOrDefault(): String {
@@ -298,7 +349,6 @@ private val inherentlyMutableHeadTypes = setOf(
   "MutableMap",
   "MutableCollection",
   "MutableIterable",
-  "MutableState",
   "ArrayList",
   "HashMap",
   "HashSet",

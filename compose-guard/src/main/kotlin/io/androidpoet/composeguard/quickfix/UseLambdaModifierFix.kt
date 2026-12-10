@@ -19,8 +19,11 @@ import com.intellij.codeInsight.intention.HighPriorityAction
 import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.openapi.project.Project
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtPsiFactory
+import org.jetbrains.kotlin.resolve.ImportPath
 
 public class UseLambdaModifierFix(
   private val modifierName: String,
@@ -38,19 +41,27 @@ public class UseLambdaModifierFix(
       ?: return
 
     val factory = KtPsiFactory(project)
+    val file = callExpr.containingKtFile
     val args = callExpr.valueArguments
 
     when (modifierName) {
-      "offset" -> convertOffset(factory, callExpr, args)
-      "alpha" -> convertAlpha(factory, callExpr, args)
-      "rotate" -> convertRotate(factory, callExpr, args)
-      "scale" -> convertScale(factory, callExpr, args)
-      else -> {
-        val argsText = args.joinToString(", ") { it.getArgumentExpression()?.text ?: "" }
-        val newCallText = "$modifierName { $argsText }"
-        val newCall = factory.createExpression(newCallText)
-        callExpr.replace(newCall)
+      "offset" -> {
+        convertOffset(factory, callExpr, args)
+        addImportsIfNeeded(project, file, listOf("androidx.compose.foundation.layout.offset", "androidx.compose.ui.unit.IntOffset"))
       }
+      "alpha" -> {
+        convertAlpha(factory, callExpr, args)
+        addImportsIfNeeded(project, file, listOf("androidx.compose.ui.graphics.graphicsLayer"))
+      }
+      "rotate" -> {
+        convertRotate(factory, callExpr, args)
+        addImportsIfNeeded(project, file, listOf("androidx.compose.ui.graphics.graphicsLayer"))
+      }
+      "scale" -> {
+        convertScale(factory, callExpr, args)
+        addImportsIfNeeded(project, file, listOf("androidx.compose.ui.graphics.graphicsLayer"))
+      }
+      else -> return
     }
   }
 
@@ -101,17 +112,17 @@ public class UseLambdaModifierFix(
   }
 
   private fun convertDpToPixels(dpValue: String): String {
-    return when {
-      dpValue.endsWith(".dp") -> {
-        val value = dpValue.removeSuffix(".dp")
-        "$value.dp.roundToPx()"
-      }
-      dpValue.contains(".dp") -> {
-        dpValue.replace(".dp", ".dp.roundToPx()")
-      }
-      else -> {
-        "$dpValue.toInt()"
-      }
+    val trimmed = dpValue.trim()
+    if (trimmed.matches(Regex("-?\\d+"))) return trimmed
+    return "($trimmed).roundToPx()"
+  }
+
+  private fun addImportsIfNeeded(project: Project, file: KtFile, fqNames: List<String>) {
+    val factory = KtPsiFactory(project)
+    for (fqNameStr in fqNames) {
+      if (file.importDirectives.any { it.importedFqName?.asString() == fqNameStr }) continue
+      val importPath = ImportPath(FqName(fqNameStr), false)
+      file.importList?.add(factory.createImportDirective(importPath))
     }
   }
 }

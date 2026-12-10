@@ -27,12 +27,12 @@ jobs:
       is_release: ${{ steps.check-release.outputs.is_release }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5.0.0
         with:
           fetch-depth: 0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5.0.0
         with:
           distribution: 'zulu'
           java-version: 21
@@ -69,6 +69,17 @@ jobs:
       - name: Verify plugin archive structure
         run: ./gradlew :compose-guard:verifyPluginStructure --no-daemon --stacktrace
 
+      - name: Run IntelliJ Plugin Verifier
+        run: ./gradlew :compose-guard:verifyPlugin --no-daemon --stacktrace
+
+      - name: Upload plugin verifier report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-verifier-report
+          path: compose-guard/build/reports/pluginVerifier/
+          if-no-files-found: ignore
+
       - name: Upload plugin distribution
         uses: actions/upload-artifact@v4
         with:
@@ -80,10 +91,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5.0.0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5.0.0
         with:
           distribution: 'zulu'
           java-version: 21
@@ -110,10 +121,10 @@ jobs:
     if: github.event.inputs.publish == 'true'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5.0.0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5.0.0
         with:
           distribution: 'zulu'
           java-version: 21
@@ -130,7 +141,7 @@ jobs:
       - name: Publish success
         run: |
           echo "✅ Successfully published version ${{ needs.build-plugin.outputs.version }} to JetBrains Marketplace!"
-          echo "View at: https://plugins.jetbrains.com/plugin/YOUR_PLUGIN_ID"
+          echo "View at: https://plugins.jetbrains.com/plugin/29308-composeguard"
 
   # Create GitHub Release (manual only)
   github-release:
@@ -142,7 +153,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5.0.0
 
       - name: Download plugin artifact
         uses: actions/download-artifact@v4
